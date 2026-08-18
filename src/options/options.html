@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Usage Counter — Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AI Usage Counter</h1>
+      <p class="subtitle">Extension Settings</p>
+    </header>
+
+    <main>
+      <section class="settings-group">
+        <h2>General</h2>
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="enabled">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Enable AI Usage Counter</span>
+            <span class="setting-desc">Toggle the extension on or off entirely.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group">
+        <h2>Display Metrics</h2>
+        
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="showSessionUsage">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Show Session Usage</span>
+            <span class="setting-desc">Display messages used in the current rolling window.</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="showDailyUsage">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Show Daily Usage</span>
+            <span class="setting-desc">Display the total messages used today.</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="showWeeklyUsage">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Show Weekly Usage</span>
+            <span class="setting-desc">Display the total messages used this week.</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="showContextUsage">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Show Context Usage</span>
+            <span class="setting-desc">Display the token context limit usage if available.</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="showEstimatedValues">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Show Estimated Values</span>
+            <span class="setting-desc">Show locally estimated values when exact data is unavailable.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group">
+        <h2>Appearance</h2>
+
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="showResetTimers">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Show Reset Timers</span>
+            <span class="setting-desc">Show the countdown timer for when limits reset.</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="showModel">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Show Current Model</span>
+            <span class="setting-desc">Display the active AI model name in the UI.</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="compactMode">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Compact Mode</span>
+            <span class="setting-desc">Use a more condensed UI to save space.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group">
+        <h2>Developer</h2>
+        <div class="setting-item">
+          <label class="toggle">
+            <input type="checkbox" id="debugMode">
+            <span class="slider"></span>
+          </label>
+          <div class="setting-info">
+            <span class="setting-label">Debug Mode</span>
+            <span class="setting-desc">Log verbose output to the browser console.</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button id="btn-reset" class="btn btn-secondary">Reset to Defaults</button>
+        <button id="btn-clear-cache" class="btn btn-danger">Clear Usage Cache</button>
+      </div>
+      
+      <div id="save-confirmation" class="confirmation-message hidden">
+        Saved
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>
