@@ -4,15 +4,15 @@
 
 /**
  * Returns the CSS stylesheet for the in-composer native usage bar.
- * Matches the reference design in Image 3 exactly.
+ * Matches the reference design with enlarged, perfectly vertically centered layout.
  */
 export function getStyles(): string {
   return `
     :host {
       --cc-text: #9ca3af;
-      --cc-text-hover: #e5e7eb;
+      --cc-text-hover: #f3f4f6;
       --cc-bar-border: rgba(255, 255, 255, 0.22);
-      --cc-bar-bg: rgba(0, 0, 0, 0.25);
+      --cc-bar-bg: rgba(0, 0, 0, 0.3);
       --cc-fill-normal: #3b82f6;
       --cc-fill-warning: #f59e0b;
       --cc-fill-critical: #ef4444;
@@ -26,25 +26,25 @@ export function getStyles(): string {
       box-sizing: border-box !important;
       clear: both !important;
       font-family: var(--cc-font);
-      font-size: 11px;
-      line-height: 1.3;
+      font-size: 12.5px;
+      line-height: 1;
       color: var(--cc-text);
       user-select: none;
       contain: layout style;
       -webkit-font-smoothing: antialiased;
-      margin-top: 2px;
+      margin-top: 4px;
     }
 
     /* ── Light Mode Override ─────────────────────────────────────── */
     @media (prefers-color-scheme: light) {
       :host {
         --cc-text: #6b7280;
-        --cc-text-hover: #1f2937;
-        --cc-bar-border: rgba(0, 0, 0, 0.2);
-        --cc-bar-bg: rgba(0, 0, 0, 0.04);
+        --cc-text-hover: #111827;
+        --cc-bar-border: rgba(0, 0, 0, 0.22);
+        --cc-bar-bg: rgba(0, 0, 0, 0.05);
         --cc-fill-normal: #2563eb;
         --cc-marker: #ffffff;
-        --cc-divider: rgba(0, 0, 0, 0.06);
+        --cc-divider: rgba(0, 0, 0, 0.07);
       }
     }
 
@@ -52,9 +52,9 @@ export function getStyles(): string {
     :host-context(.dark),
     :host-context([class*="dark"]) {
       --cc-text: #9ca3af;
-      --cc-text-hover: #e5e7eb;
+      --cc-text-hover: #f3f4f6;
       --cc-bar-border: rgba(255, 255, 255, 0.22);
-      --cc-bar-bg: rgba(0, 0, 0, 0.25);
+      --cc-bar-bg: rgba(0, 0, 0, 0.3);
       --cc-fill-normal: #3b82f6;
       --cc-marker: #ffffff;
       --cc-divider: rgba(255, 255, 255, 0.08);
@@ -65,27 +65,33 @@ export function getStyles(): string {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 5px 12px 6px 12px;
+      gap: 16px;
+      padding: 6px 14px 7px 14px;
       width: 100%;
       box-sizing: border-box;
       background: transparent;
       border-top: 1px solid var(--cc-divider);
       transition: opacity 0.15s ease;
+      min-height: 28px;
     }
 
     .cc-usageRow.single-metric {
-      justify-content: flex-start;
-      gap: 10px;
+      justify-content: space-between;
     }
 
-    /* ── Usage Groups (Left / Right) ─────────────────────────────── */
+    /* ── Usage Groups (Left / Right / Single) ────────────────────── */
     .cc-usageGroup {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       min-width: 0;
       flex-shrink: 0;
+    }
+
+    .cc-usageGroup--single {
+      width: 100%;
+      justify-content: space-between;
+      flex: 1;
     }
 
     .cc-usageGroup--weekly {
@@ -94,10 +100,14 @@ export function getStyles(): string {
     }
 
     .cc-usageText {
-      font-size: 11px;
+      font-size: 12px;
+      font-weight: 450;
       color: var(--cc-text);
       white-space: nowrap;
       letter-spacing: -0.1px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
     }
 
     .cc-usageText.state-warning {
@@ -115,8 +125,8 @@ export function getStyles(): string {
 
     /* ── Pill Progress Bar ───────────────────────────────────────── */
     .cc-bar {
-      width: 110px;
-      height: 6px;
+      width: 130px;
+      height: 7.5px;
       box-sizing: border-box;
       border: 1px solid var(--cc-bar-border);
       border-radius: 9999px;
@@ -124,6 +134,7 @@ export function getStyles(): string {
       position: relative;
       overflow: hidden;
       flex-shrink: 0;
+      display: inline-block;
     }
 
     .cc-barFill {
@@ -160,31 +171,33 @@ export function getStyles(): string {
       right: 0;
       top: 0;
       bottom: 0;
-      width: 1.5px;
+      width: 2px;
       background: var(--cc-marker);
       border-radius: 1px;
     }
 
     /* ── Status Message ──────────────────────────────────────────── */
     .cc-status {
-      font-size: 10.5px;
+      font-size: 11.5px;
       color: var(--cc-text);
       padding: 2px 4px;
+      display: inline-flex;
+      align-items: center;
     }
 
     /* ── Responsive Stacking for narrow windows ──────────────────── */
-    @media (max-width: 520px) {
+    @media (max-width: 540px) {
       .cc-usageRow {
         flex-direction: column;
         align-items: flex-start;
-        gap: 4px;
+        gap: 6px;
       }
       .cc-usageGroup--weekly {
         margin-left: 0;
         justify-content: flex-start;
       }
       .cc-bar {
-        width: 80px;
+        width: 90px;
       }
     }
   `;

@@ -10,20 +10,22 @@ import type { UsageMetric, VisualState } from '../types';
  *
  * Left alignment:  Text + Bar
  * Right alignment: Bar + Text
+ * Single mode:     Text on far left, Bar on far right (full width)
  */
 export function createUsageGroup(
   metric: UsageMetric,
   state: VisualState,
   options: {
     isRightAligned?: boolean;
+    isSingle?: boolean;
     resetText?: string;
     estimated?: boolean;
   } = {}
 ): HTMLElement {
-  const { isRightAligned = false, resetText, estimated = false } = options;
+  const { isRightAligned = false, isSingle = false, resetText, estimated = false } = options;
 
   const group = document.createElement('div');
-  group.className = `cc-usageGroup${isRightAligned ? ' cc-usageGroup--weekly' : ''}`;
+  group.className = `cc-usageGroup${isRightAligned ? ' cc-usageGroup--weekly' : ''}${isSingle ? ' cc-usageGroup--single' : ''}`;
 
   const pct = Math.min(100, Math.max(0, metric.percentage));
 
@@ -65,7 +67,9 @@ export function createUsageGroup(
 
   bar.appendChild(barFill);
 
-  // Layout order: Left-aligned has Text first then Bar; Right-aligned has Bar first then Text
+  // Layout order:
+  // - Right-aligned: Bar first, then Text
+  // - Left / Single: Text first, then Bar
   if (isRightAligned) {
     group.appendChild(bar);
     group.appendChild(textSpan);
@@ -86,6 +90,7 @@ export function updateUsageGroup(
   state: VisualState,
   options: {
     isRightAligned?: boolean;
+    isSingle?: boolean;
     resetText?: string;
     estimated?: boolean;
   } = {}
