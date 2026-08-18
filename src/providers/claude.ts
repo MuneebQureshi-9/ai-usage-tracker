@@ -155,7 +155,6 @@ export class ClaudeProvider extends BaseProvider {
       this.resets = [];
 
       if (fiveHour) {
-        // If DOM banner shows limit reached OR utilization >= 98%, mark as 100%
         const effectivePct = (isExhausted || fiveHour.utilization >= 98.0) ? 100 : fiveHour.utilization;
 
         usageData.session = {
@@ -163,11 +162,11 @@ export class ClaudeProvider extends BaseProvider {
           limit: 100,
           percentage: effectivePct,
           resetAt: fiveHour.resetsAt,
-          label: '5-Hour Window',
+          label: 'Session',
         };
         if (fiveHour.resetsAt) {
           this.resets.push({
-            label: '5-Hour Reset',
+            label: 'Session Reset',
             resetAt: fiveHour.resetsAt,
             windowHours: 5,
           });
@@ -180,11 +179,11 @@ export class ClaudeProvider extends BaseProvider {
           limit: 100,
           percentage: sevenDay.utilization,
           resetAt: sevenDay.resetsAt,
-          label: '7-Day Window',
+          label: 'Weekly',
         };
         if (sevenDay.resetsAt) {
           this.resets.push({
-            label: '7-Day Reset',
+            label: 'Weekly Reset',
             resetAt: sevenDay.resetsAt,
             windowHours: 168,
           });
@@ -244,7 +243,6 @@ export class ClaudeProvider extends BaseProvider {
 
       if (data.five_hour && typeof data.five_hour.utilization === 'number') {
         const rawUtil = Math.max(0, Math.min(100, data.five_hour.utilization));
-        // If DOM banner shows limit reached OR utilization >= 98%, mark as 100%
         const effectivePct = (isExhausted || rawUtil >= 98.0) ? 100 : rawUtil;
         const resetsAt = data.five_hour.resets_at ? new Date(data.five_hour.resets_at).getTime() : undefined;
 
@@ -253,12 +251,12 @@ export class ClaudeProvider extends BaseProvider {
           limit: 100,
           percentage: effectivePct,
           resetAt: resetsAt,
-          label: '5-Hour Window',
+          label: 'Session',
         };
 
         if (resetsAt) {
           this.resets.push({
-            label: '5-Hour Reset',
+            label: 'Session Reset',
             resetAt: resetsAt,
             windowHours: 5,
           });
@@ -274,12 +272,12 @@ export class ClaudeProvider extends BaseProvider {
           limit: 100,
           percentage: util,
           resetAt: resetsAt,
-          label: '7-Day Window',
+          label: 'Weekly',
         };
 
         if (resetsAt) {
           this.resets.push({
-            label: '7-Day Reset',
+            label: 'Weekly Reset',
             resetAt: resetsAt,
             windowHours: 168,
           });
@@ -338,10 +336,14 @@ export class ClaudeProvider extends BaseProvider {
     const element = this.queryWithFallbacks(selectors);
     if (!element) return null;
 
+    // Prioritize Claude's exact ChatComposer container shown in DevTools
     const container =
+      element.closest('[data-cds="ChatComposer"]') ||
+      element.closest('[data-testid="chat-input"]') ||
+      element.closest('[class*="ChatComposer"]') ||
+      element.closest('div.relative.flex.w-full') ||
       element.closest('fieldset') ||
       element.closest('form') ||
-      element.closest('[class*="border-"]') ||
       element.parentElement?.parentElement ||
       element.parentElement;
 
