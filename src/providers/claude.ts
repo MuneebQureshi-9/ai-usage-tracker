@@ -336,7 +336,8 @@ export class ClaudeProvider extends BaseProvider {
     const element = this.queryWithFallbacks(selectors);
     if (!element) return null;
 
-    // Locate Claude's ChatComposer container
+    // Start from the text editor and traverse upwards to find the input card
+    // that encloses BOTH the editor and the bottom action buttons row
     const chatComposer =
       element.closest('[data-cds="ChatComposer"]') ||
       element.closest('[data-testid="chat-input"]') ||
@@ -345,16 +346,9 @@ export class ClaudeProvider extends BaseProvider {
     let container: HTMLElement | null = null;
 
     if (chatComposer) {
-      // Look for the specific inner rounded card containing the ProseMirror editor and action buttons
-      // (This excludes the disclaimer below the rounded card)
+      // Find the direct child inside chatComposer that contains the editor (the rounded card)
       for (const child of Array.from(chatComposer.children)) {
         if (child instanceof HTMLElement && child.contains(element)) {
-          // Check if this child is or contains the rounded card
-          const card = child.querySelector<HTMLElement>('div[class*="rounded"], div[class*="border"], div[class*="bg-"]') || child;
-          if (card.contains(element)) {
-            container = card;
-            break;
-          }
           container = child;
           break;
         }
@@ -362,14 +356,27 @@ export class ClaudeProvider extends BaseProvider {
     }
 
     if (!container) {
-      container =
-        element.closest('div[class*="rounded-2xl"]') ||
-        element.closest('div[class*="rounded-xl"]') ||
-        element.closest('div[class*="rounded-3xl"]') ||
-        element.closest('div[class*="rounded"]') ||
-        element.closest('div[class*="border"]') ||
-        element.parentElement?.parentElement ||
-        element.parentElement;
+      let curr: HTMLElement | null = element.parentElement;
+      while (curr && curr !== document.body) {
+        const hasButtons = !!curr.querySelector('button');
+        const hasEditor = curr.contains(element);
+        const className = curr.getAttribute('class') || '';
+        const isCard =
+          className.includes('rounded') ||
+          className.includes('border') ||
+          className.includes('bg-') ||
+          curr.tagName.toLowerCase() === 'fieldset';
+
+        if (hasButtons && hasEditor && isCard) {
+          container = curr;
+          break;
+        }
+        curr = curr.parentElement;
+      }
+    }
+
+    if (!container) {
+      container = element.closest('fieldset') || element.closest('form') || element.parentElement?.parentElement || element.parentElement;
     }
 
     if (container) {
