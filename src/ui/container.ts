@@ -1,11 +1,10 @@
 // ============================================================================
-// AI Usage Counter — Sleek Main UI Container (Shadow DOM)
+// AI Usage Counter — In-Composer UI Container (Shadow DOM)
 // ============================================================================
 
 import type { UsageData, UsageMetric, UserSettings, VisualState } from '../types';
 import { getStyles } from './styles';
-import { createUsageBar } from './usage-bar';
-import { createProviderBadge } from './provider-badge';
+import { createUsageGroup, updateUsageGroup } from './usage-bar';
 import { getVisualState } from '../usage/calculator';
 import { formatCountdown } from '../usage/countdown';
 
@@ -13,15 +12,14 @@ const CONTAINER_ID = 'ai-usage-counter-host';
 const GUARD_ATTR = 'data-ai-usage-counter';
 
 /**
- * The main usage container that creates and manages the Shadow DOM UI.
+ * The in-composer usage container that injects directly inside the chat prompt card.
  */
 export class UsageContainer {
   private hostElement: HTMLElement | null = null;
   private shadowRoot: ShadowRoot | null = null;
-  private rootDiv: HTMLElement | null = null;
+  private usageRow: HTMLElement | null = null;
   private removalObserver: MutationObserver | null = null;
   private countdownIntervals: ReturnType<typeof setInterval>[] = [];
-  private metricsContainer: HTMLElement | null = null;
   private currentData: UsageData | null = null;
   private settings: UserSettings;
 
@@ -30,9 +28,9 @@ export class UsageContainer {
   }
 
   /**
-   * Inject the usage counter UI after the specified container element.
+   * Inject the usage counter UI inside the specified container element.
    */
-  inject(afterElement: HTMLElement): boolean {
+  inject(targetContainer: HTMLElement): boolean {
     try {
       // Clean up any stale host element
       const existing = document.querySelector(`[${GUARD_ATTR}]`);
@@ -53,20 +51,20 @@ export class UsageContainer {
       styleEl.textContent = getStyles();
       this.shadowRoot.appendChild(styleEl);
 
-      // Create root container
-      this.rootDiv = document.createElement('div');
-      this.rootDiv.className = `ai-counter-root${this.settings.compactMode ? ' compact' : ''}`;
-      this.shadowRoot.appendChild(this.rootDiv);
+      // Create root usage row
+      this.usageRow = document.createElement('div');
+      this.usageRow.className = 'cc-usageRow';
+      this.shadowRoot.appendChild(this.usageRow);
 
-      // Insert after the composer container
-      afterElement.insertAdjacentElement('afterend', this.hostElement);
+      // Insert inside at the bottom of the composer container
+      targetContainer.appendChild(this.hostElement);
 
-      // Watch for removal (e.g. React unmounting) to re-attach
-      this.watchForRemoval(afterElement);
+      // Watch for removal (e.g. React re-rendering) to re-attach
+      this.watchForRemoval(targetContainer);
 
       return true;
     } catch (err) {
-      console.error('[AI-Counter] Failed to inject UI:', err);
+      console.error('[AI-Counter] Failed to inject in-composer UI:', err);
       return false;
     }
   }
@@ -88,8 +86,7 @@ export class UsageContainer {
 
     this.hostElement = null;
     this.shadowRoot = null;
-    this.rootDiv = null;
-    this.metricsContainer = null;
+    this.usageRow = null;
   }
 
   /**
@@ -105,153 +102,118 @@ export class UsageContainer {
   update(data: UsageData): void {
     this.currentData = data;
 
-    if (!this.rootDiv || !this.shadowRoot) return;
+    if (!this.usageRow || !this.shadowRoot) return;
 
-    // Clear existing content
-    this.rootDiv.innerHTML = '';
+    this.usageRow.innerHTML = '';
     this.clearCountdowns();
 
-    // ── Header with provider badge ───────────────────────────────
-    if (this.settings.showModel) {
-      const header = document.createElement('div');
-      header.className = 'ai-counter-header';
+    const isClaude = data.provider === 'claude';
 
-      const badge = createProviderBadge(
-        this.getProviderDisplayName(data.provider),
-        data.model
-      );
-      header.appendChild(badge);
+    if (isClaude) {
+      // ── Claude Layout (Image 3 Reference): Session on Left, Weekly on Right ──
+      const sessionMetric = data.session;
+      const weeklyMetric = data.weekly;
 
-      if (data.estimated) {
-        const estBadge = document.createElement('span');
-        estBadge.className = 'ai-counter-est-pill';
-        estBadge.textContent = 'EST.';
-        header.appendChild(estBadge);
+      if (!sessionMetric && !weeklyMetric) {
+        this.showStatus('Usage unavailable');
+        return;
       }
 
-      this.rootDiv.appendChild(header);
-    }
+      this.usageRow.className = 'cc-usageRow';
 
-    // ── Metrics ──────────────────────────────────────────────────
-    this.metricsContainer = document.createElement('div');
-    this.metricsContainer.className = 'ai-counter-metrics';
-
-    const metrics = this.collectVisibleMetrics(data);
-
-    if (metrics.length === 0) {
-      this.showStatus('Usage unavailable');
-    } else {
-      for (const { metric, state, resetText, estimated } of metrics) {
-        const bar = createUsageBar(metric, state, {
-          showReset: this.settings.showResetTimers,
+      // Left: Session (5-Hour Window)
+      if (sessionMetric && this.settings.showSessionUsage) {
+        const state = getVisualState(sessionMetric.percentage);
+        const resetText = sessionMetric.resetAt ? formatCountdown(sessionMetric.resetAt) : '';
+        const group = createUsageGroup(sessionMetric, state, {
+          isRightAligned: false,
           resetText,
-          estimated,
-          compact: this.settings.compactMode,
+          estimated: false,
         });
-        this.metricsContainer.appendChild(bar);
+        this.usageRow.appendChild(group);
 
-        // Start countdown if there's a reset timestamp
-        if (metric.resetAt && this.settings.showResetTimers) {
-          this.startCountdown(metric.resetAt, bar);
+        if (sessionMetric.resetAt && this.settings.showResetTimers) {
+          this.startCountdown(sessionMetric.resetAt, group, sessionMetric, state, false);
         }
       }
-      this.rootDiv.appendChild(this.metricsContainer);
+
+      // Right: Weekly (7-Day Window)
+      if (weeklyMetric && this.settings.showWeeklyUsage) {
+        const state = getVisualState(weeklyMetric.percentage);
+        const resetText = weeklyMetric.resetAt ? formatCountdown(weeklyMetric.resetAt) : '';
+        const group = createUsageGroup(weeklyMetric, state, {
+          isRightAligned: true,
+          resetText,
+          estimated: false,
+        });
+        this.usageRow.appendChild(group);
+
+        if (weeklyMetric.resetAt && this.settings.showResetTimers) {
+          this.startCountdown(weeklyMetric.resetAt, group, weeklyMetric, state, true);
+        }
+      }
+    } else {
+      // ── Other Providers (ChatGPT, Gemini, Grok, Perplexity) ──
+      // Single sleek primary session/daily limit line
+      const primaryMetric = data.session || data.daily || data.weekly;
+
+      if (!primaryMetric) {
+        this.showStatus('Usage unavailable');
+        return;
+      }
+
+      this.usageRow.className = 'cc-usageRow single-metric';
+
+      const state = getVisualState(primaryMetric.percentage);
+      const resetText = primaryMetric.resetAt ? formatCountdown(primaryMetric.resetAt) : '';
+      const group = createUsageGroup(primaryMetric, state, {
+        isRightAligned: false,
+        resetText,
+        estimated: true,
+      });
+      this.usageRow.appendChild(group);
+
+      if (primaryMetric.resetAt && this.settings.showResetTimers) {
+        this.startCountdown(primaryMetric.resetAt, group, primaryMetric, state, false);
+      }
     }
   }
 
   /**
-   * Show a minimalist status message.
+   * Show a minimal status text.
    */
-  showStatus(message: string, isError = false): void {
-    if (!this.rootDiv) return;
-
-    const existing = this.rootDiv.querySelector('.ai-counter-status');
-    if (existing) existing.remove();
-
-    const statusEl = document.createElement('div');
-    statusEl.className = `ai-counter-status${isError ? ' error' : ''}`;
-    statusEl.textContent = message;
-    this.rootDiv.appendChild(statusEl);
+  showStatus(message: string): void {
+    if (!this.usageRow) return;
+    this.usageRow.innerHTML = `<span class="cc-status">${message}</span>`;
   }
 
   /**
-   * Update settings and re-render if needed.
+   * Update settings.
    */
   updateSettings(settings: UserSettings): void {
     this.settings = settings;
-
-    if (this.rootDiv) {
-      this.rootDiv.className = `ai-counter-root${settings.compactMode ? ' compact' : ''}`;
-    }
-
     if (this.currentData) {
       this.update(this.currentData);
     }
   }
 
-  // ── Private Helpers ────────────────────────────────────────────
+  // ── Private Countdown & Observers ──────────────────────────────
 
-  private collectVisibleMetrics(data: UsageData): Array<{
-    metric: UsageMetric;
-    state: VisualState;
-    resetText: string;
-    estimated: boolean;
-  }> {
-    const results: Array<{
-      metric: UsageMetric;
-      state: VisualState;
-      resetText: string;
-      estimated: boolean;
-    }> = [];
-
-    const addMetric = (metric: UsageMetric | undefined, show: boolean) => {
-      if (!metric || !show) return;
-      if (!this.settings.showEstimatedValues && data.estimated) return;
-
-      const state = getVisualState(metric.percentage);
-      const resetText = metric.resetAt
-        ? formatCountdown(metric.resetAt)
-        : '';
-
-      results.push({
-        metric,
-        state,
-        resetText,
-        estimated: data.estimated ?? false,
-      });
-    };
-
-    // For Claude (exact provider): show session (5-Hour) and weekly (7-Day)
-    if (data.provider === 'claude') {
-      addMetric(data.session, this.settings.showSessionUsage);
-      addMetric(data.weekly, this.settings.showWeeklyUsage);
-    } else {
-      // For estimation-based providers (ChatGPT, Gemini, Grok, Perplexity):
-      // Only show the primary active session/daily limit to keep the UI sleek and uncluttered
-      if (data.session && this.settings.showSessionUsage) {
-        addMetric(data.session, true);
-      } else if (data.daily && this.settings.showDailyUsage) {
-        addMetric(data.daily, true);
-      } else if (data.weekly && this.settings.showWeeklyUsage) {
-        addMetric(data.weekly, true);
-      }
-    }
-
-    return results;
-  }
-
-  private startCountdown(resetAt: number, barElement: HTMLElement): void {
+  private startCountdown(
+    resetAt: number,
+    groupEl: HTMLElement,
+    metric: UsageMetric,
+    state: VisualState,
+    isRightAligned: boolean
+  ): void {
     const updateFn = () => {
       const now = Date.now();
-      const resetEl = barElement.querySelector<HTMLElement>('[data-reset-timer]');
-      if (!resetEl) return;
-
-      if (now >= resetAt) {
-        resetEl.textContent = '· resetting';
-        return;
-      }
-      const text = formatCountdown(resetAt);
-      resetEl.textContent = `· ${text.replace('resets in ', '')}`;
+      const resetText = now >= resetAt ? 'resetting' : formatCountdown(resetAt);
+      updateUsageGroup(groupEl, metric, state, {
+        isRightAligned,
+        resetText,
+        estimated: this.currentData?.estimated ?? false,
+      });
     };
 
     const remaining = resetAt - Date.now();
@@ -277,10 +239,10 @@ export class UsageContainer {
       if (this.hostElement && !document.contains(this.hostElement)) {
         try {
           if (document.contains(anchor)) {
-            anchor.insertAdjacentElement('afterend', this.hostElement);
+            anchor.appendChild(this.hostElement);
           }
         } catch {
-          // Will re-attach on next render
+          // Will re-attach on next discovery
         }
       }
     });
@@ -290,16 +252,5 @@ export class UsageContainer {
       childList: true,
       subtree: true,
     });
-  }
-
-  private getProviderDisplayName(id: string): string {
-    const names: Record<string, string> = {
-      claude: 'Claude',
-      chatgpt: 'ChatGPT',
-      gemini: 'Gemini',
-      grok: 'Grok',
-      perplexity: 'Perplexity',
-    };
-    return names[id] ?? id;
   }
 }

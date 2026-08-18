@@ -1,131 +1,129 @@
 // ============================================================================
-// AI Usage Counter — Sleek Usage Bar Component
+// AI Usage Counter — In-Composer Usage Group & Bar Component
 // ============================================================================
 
 import type { UsageMetric, VisualState } from '../types';
 
 /**
- * Creates a single minimalist usage metric bar with clean label, value, reset timer, and thin progress bar.
+ * Creates an in-composer usage group with text and pill progress bar.
+ * Matches Image 3 reference.
+ *
+ * Left alignment:  Text + Bar
+ * Right alignment: Bar + Text
  */
-export function createUsageBar(
+export function createUsageGroup(
   metric: UsageMetric,
   state: VisualState,
   options: {
-    showReset?: boolean;
+    isRightAligned?: boolean;
     resetText?: string;
     estimated?: boolean;
-    compact?: boolean;
   } = {}
 ): HTMLElement {
-  const { showReset = true, resetText, estimated = false } = options;
+  const { isRightAligned = false, resetText, estimated = false } = options;
 
-  const wrapper = document.createElement('div');
-  wrapper.className = 'ai-counter-metric';
+  const group = document.createElement('div');
+  group.className = `cc-usageGroup${isRightAligned ? ' cc-usageGroup--weekly' : ''}`;
 
-  // ── Header Row: Label + Value (Left) & Reset Timer (Right) ─────
-  const header = document.createElement('div');
-  header.className = 'ai-counter-metric-header';
-
-  // Left: Label + Value
-  const leftSide = document.createElement('span');
-
-  const label = document.createElement('span');
-  label.className = 'ai-counter-metric-label';
-  label.textContent = metric.label ?? 'Usage';
-  leftSide.appendChild(label);
-
-  const separator = document.createTextNode(' ');
-  leftSide.appendChild(separator);
-
-  const value = document.createElement('span');
-  value.className = `ai-counter-metric-value text-${state}`;
   const pct = Math.min(100, Math.max(0, metric.percentage));
 
+  // 1. Text element
+  const textSpan = document.createElement('span');
+  textSpan.className = `cc-usageText state-${state}`;
+
+  const label = metric.label || (isRightAligned ? 'Weekly' : 'Session');
+  const cleanReset = resetText ? resetText.replace('resets in ', '') : '';
+  const resetPart = cleanReset ? ` · resets in ${cleanReset}` : '';
+
   if (state === 'exhausted') {
-    value.textContent = 'Limit reached';
+    textSpan.textContent = `${label}: Limit reached${resetPart}`;
   } else if (estimated && metric.limit > 1 && metric.used < metric.limit) {
-    value.textContent = `${metric.used}/${metric.limit} (${pct.toFixed(1)}%)`;
+    textSpan.textContent = `${label}: ${metric.used}/${metric.limit} (${pct.toFixed(1)}%)${resetPart}`;
   } else {
-    value.textContent = `${pct.toFixed(1)}%`;
-  }
-  leftSide.appendChild(value);
-  header.appendChild(leftSide);
-
-  // Right: Reset countdown
-  if (showReset && resetText) {
-    const resetSpan = document.createElement('span');
-    resetSpan.className = 'ai-counter-metric-reset';
-    resetSpan.textContent = `· ${resetText.replace('resets in ', '')}`;
-    resetSpan.setAttribute('data-reset-timer', 'true');
-    header.appendChild(resetSpan);
+    textSpan.textContent = `${label}: ${pct.toFixed(1)}%${resetPart}`;
   }
 
-  wrapper.appendChild(header);
+  // 2. Bar element
+  const bar = document.createElement('div');
+  bar.className = 'cc-bar';
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  bar.setAttribute('aria-valuenow', String(pct.toFixed(1)));
+  bar.setAttribute('aria-label', `${label}: ${pct.toFixed(1)}%`);
 
-  // ── Progress Bar ───────────────────────────────────────────────
-  const progressContainer = document.createElement('div');
-  progressContainer.className = 'ai-counter-progress';
-  progressContainer.setAttribute('role', 'progressbar');
-  progressContainer.setAttribute('aria-valuemin', '0');
-  progressContainer.setAttribute('aria-valuemax', '100');
-  progressContainer.setAttribute('aria-valuenow', String(pct.toFixed(1)));
-  progressContainer.setAttribute('aria-label', `${metric.label ?? 'Usage'}: ${pct.toFixed(1)}%`);
+  const barFill = document.createElement('div');
+  barFill.className = `cc-barFill state-${state}`;
+  barFill.style.width = `${pct}%`;
 
-  const fill = document.createElement('div');
-  fill.className = `ai-counter-progress-fill state-${state}`;
-  fill.style.width = `${pct}%`;
+  // White tip marker on the bar
+  if (pct > 0) {
+    const marker = document.createElement('div');
+    marker.className = 'cc-barMarker';
+    barFill.appendChild(marker);
+  }
 
-  progressContainer.appendChild(fill);
-  wrapper.appendChild(progressContainer);
+  bar.appendChild(barFill);
 
-  return wrapper;
+  // Layout order: Left-aligned has Text first then Bar; Right-aligned has Bar first then Text
+  if (isRightAligned) {
+    group.appendChild(bar);
+    group.appendChild(textSpan);
+  } else {
+    group.appendChild(textSpan);
+    group.appendChild(bar);
+  }
+
+  return group;
 }
 
 /**
- * Update an existing usage bar element with new data.
+ * Update an existing usage group with fresh data.
  */
-export function updateUsageBar(
-  element: HTMLElement,
+export function updateUsageGroup(
+  group: HTMLElement,
   metric: UsageMetric,
   state: VisualState,
   options: {
+    isRightAligned?: boolean;
     resetText?: string;
     estimated?: boolean;
   } = {}
 ): void {
   const pct = Math.min(100, Math.max(0, metric.percentage));
+  const label = metric.label || (options.isRightAligned ? 'Weekly' : 'Session');
+  const cleanReset = options.resetText ? options.resetText.replace('resets in ', '') : '';
+  const resetPart = cleanReset ? ` · resets in ${cleanReset}` : '';
 
-  // Update percentage text
-  const valueEl = element.querySelector<HTMLElement>('.ai-counter-metric-value');
-  if (valueEl) {
+  const textSpan = group.querySelector<HTMLElement>('.cc-usageText');
+  if (textSpan) {
+    textSpan.className = `cc-usageText state-${state}`;
     if (state === 'exhausted') {
-      valueEl.textContent = 'Limit reached';
+      textSpan.textContent = `${label}: Limit reached${resetPart}`;
     } else if (options.estimated && metric.limit > 1 && metric.used < metric.limit) {
-      valueEl.textContent = `${metric.used}/${metric.limit} (${pct.toFixed(1)}%)`;
+      textSpan.textContent = `${label}: ${metric.used}/${metric.limit} (${pct.toFixed(1)}%)${resetPart}`;
     } else {
-      valueEl.textContent = `${pct.toFixed(1)}%`;
+      textSpan.textContent = `${label}: ${pct.toFixed(1)}%${resetPart}`;
     }
-    valueEl.className = `ai-counter-metric-value text-${state}`;
   }
 
-  // Update progress bar
-  const fill = element.querySelector<HTMLElement>('.ai-counter-progress-fill');
-  if (fill) {
-    fill.style.width = `${pct}%`;
-    fill.className = `ai-counter-progress-fill state-${state}`;
-  }
+  const barFill = group.querySelector<HTMLElement>('.cc-barFill');
+  if (barFill) {
+    barFill.className = `cc-barFill state-${state}`;
+    barFill.style.width = `${pct}%`;
 
-  // Update aria
-  const progress = element.querySelector<HTMLElement>('.ai-counter-progress');
-  if (progress) {
-    progress.setAttribute('aria-valuenow', String(pct.toFixed(1)));
-  }
-
-  // Update reset text
-  if (options.resetText) {
-    const resetEl = element.querySelector<HTMLElement>('[data-reset-timer]');
-    if (resetEl) {
-      resetEl.textContent = `· ${options.resetText.replace('resets in ', '')}`;
+    const existingMarker = barFill.querySelector('.cc-barMarker');
+    if (pct > 0 && !existingMarker) {
+      const marker = document.createElement('div');
+      marker.className = 'cc-barMarker';
+      barFill.appendChild(marker);
+    } else if (pct === 0 && existingMarker) {
+      existingMarker.remove();
     }
+  }
+
+  const bar = group.querySelector<HTMLElement>('.cc-bar');
+  if (bar) {
+    bar.setAttribute('aria-valuenow', String(pct.toFixed(1)));
   }
 }
