@@ -39,7 +39,8 @@ export class ClaudeProvider extends BaseProvider {
   }
 
   private setupMessageListener(): void {
-    const handleMessage = (event: MessageEvent) => {
+    const handleMessage: EventListener = (evt: Event) => {
+      const event = evt as MessageEvent;
       if (event.source !== window || !event.data || event.data.source !== 'ai-usage-counter') {
         return;
       }
@@ -61,8 +62,8 @@ export class ClaudeProvider extends BaseProvider {
     this.addEventListener(window, 'message', handleMessage);
   }
 
-  private handleMessageLimit(data: any): void {
-    if (!data || data.type !== 'message_limit') return;
+  private handleMessageLimit(data: unknown): void {
+    if (!data || typeof data !== 'object' || (data as { type?: string }).type !== 'message_limit') return;
     
     // A message_limit event might contain reset info, trigger a usage fetch
     this.fetchUsageAndUpdate();
