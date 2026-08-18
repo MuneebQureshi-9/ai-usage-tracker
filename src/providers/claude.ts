@@ -7,7 +7,7 @@ export class ClaudeProvider extends BaseProvider {
 
   private lastUsageData: UsageData | null = null;
   private resets: ResetInformation[] = [];
-  
+
   matches(url: string): boolean {
     try {
       const parsedUrl = new URL(url);
@@ -20,9 +20,9 @@ export class ClaudeProvider extends BaseProvider {
   protected async onInitialize(): Promise<void> {
     this.injectBridge();
     this.setupMessageListener();
-    
-    // Initial fetch
-    this.fetchUsageAndUpdate();
+
+    // Initial fetch of usage data
+    await this.fetchUsageAndUpdate();
   }
 
   private injectBridge(): void {
@@ -46,7 +46,7 @@ export class ClaudeProvider extends BaseProvider {
       }
 
       const msg = event.data as BridgeMessage;
-      
+
       switch (msg.type) {
         case 'cc:urlchange':
         case 'chat_conversations':
@@ -63,10 +63,73 @@ export class ClaudeProvider extends BaseProvider {
   }
 
   private handleMessageLimit(data: unknown): void {
-    if (!data || typeof data !== 'object' || (data as { type?: string }).type !== 'message_limit') return;
-    
-    // A message_limit event might contain reset info, trigger a usage fetch
-    this.fetchUsageAndUpdate();
+    if (!data || typeof data !== 'object') return;
+
+    const payload = data as Record<string, unknown>;
+    const windows = (payload.windows as Record<string, { utilization?: number; resets_at?: string }>) || payload;
+
+    const parseWindow = (w?: { utilization?: number; resets_at?: string }) => {
+      if (!w || typeof w !== 'object') return null;
+      if (typeof w.utilization !== 'number' || !Number.isFinite(w.utilization)) return null;
+      // In Claude API, utilization is 0-100 (e.g. 22.8 means 22.8%)
+      const utilization = Math.max(0, Math.min(100, w.utilization));
+      const resetsAt = typeof w.resets_at === 'string' ? new Date(w.resets_at).getTime() : undefined;
+      return { utilization, resetsAt };
+    };
+
+    const fiveHour = parseWindow(windows.five_hour as { utilization?: number; resets_at?: string });
+    const sevenDay = parseWindow(windows.seven_day as { utilization?: number; resets_at?: string });
+
+    if (fiveHour || sevenDay) {
+      const usageData: UsageData = {
+        provider: this.id,
+        model: this.getModel() || undefined,
+        lastUpdated: Date.now(),
+        estimated: false,
+      };
+
+      this.resets = [];
+
+      if (fiveHour) {
+        usageData.session = {
+          used: Number(fiveHour.utilization.toFixed(1)),
+          limit: 100,
+          percentage: fiveHour.utilization,
+          resetAt: fiveHour.resetsAt,
+          label: '5-Hour Window',
+        };
+        if (fiveHour.resetsAt) {
+          this.resets.push({
+            label: '5-Hour Reset',
+            resetAt: fiveHour.resetsAt,
+            windowHours: 5,
+          });
+        }
+      }
+
+      if (sevenDay) {
+        usageData.weekly = {
+          used: Number(sevenDay.utilization.toFixed(1)),
+          limit: 100,
+          percentage: sevenDay.utilization,
+          resetAt: sevenDay.resetsAt,
+          label: '7-Day Window',
+        };
+        if (sevenDay.resetsAt) {
+          this.resets.push({
+            label: '7-Day Reset',
+            resetAt: sevenDay.resetsAt,
+            windowHours: 168,
+          });
+        }
+      }
+
+      this.lastUsageData = usageData;
+      this.notifyUsageChange(usageData);
+    } else {
+      // Fallback to full endpoint fetch
+      this.fetchUsageAndUpdate();
+    }
   }
 
   private getOrgId(): string | null {
@@ -79,7 +142,7 @@ export class ClaudeProvider extends BaseProvider {
     if (usage) {
       this.notifyUsageChange(usage);
     }
-  }, 1000);
+  }, 500);
 
   async getUsage(): Promise<UsageData | null> {
     const orgId = this.getOrgId();
@@ -92,8 +155,8 @@ export class ClaudeProvider extends BaseProvider {
       const response = await fetch(`https://claude.ai/api/organizations/${orgId}/usage`, {
         method: 'GET',
         headers: {
-          'Accept': 'application/json',
-        }
+          Accept: 'application/json',
+        },
       });
 
       if (!response.ok) {
@@ -102,9 +165,8 @@ export class ClaudeProvider extends BaseProvider {
       }
 
       const data = await response.json();
-      
       this.resets = [];
-      
+
       const usageData: UsageData = {
         provider: this.id,
         model: this.getModel() || undefined,
@@ -112,48 +174,48 @@ export class ClaudeProvider extends BaseProvider {
         estimated: false,
       };
 
-      // Parse five_hour window (typically treated as session/short-term)
-      if (data.five_hour) {
-        const util = data.five_hour.utilization || 0;
-        const limit = 100;
-        const used = util * 100;
-        const resetsAt = new Date(data.five_hour.resets_at).getTime();
-        
+      // In Claude API, data.five_hour.utilization is 0-100 (e.g. 22.8 means 22.8%)
+      if (data.five_hour && typeof data.five_hour.utilization === 'number') {
+        const util = Math.max(0, Math.min(100, data.five_hour.utilization));
+        const resetsAt = data.five_hour.resets_at ? new Date(data.five_hour.resets_at).getTime() : undefined;
+
         usageData.session = {
-          used: used,
-          limit: limit,
-          percentage: used,
+          used: Number(util.toFixed(1)),
+          limit: 100,
+          percentage: util,
           resetAt: resetsAt,
-          label: '5-Hour Window'
+          label: '5-Hour Window',
         };
-        
-        this.resets.push({
-          label: '5-Hour Reset',
-          resetAt: resetsAt,
-          windowHours: 5
-        });
+
+        if (resetsAt) {
+          this.resets.push({
+            label: '5-Hour Reset',
+            resetAt: resetsAt,
+            windowHours: 5,
+          });
+        }
       }
 
       // Parse seven_day window
-      if (data.seven_day) {
-        const util = data.seven_day.utilization || 0;
-        const limit = 100;
-        const used = util * 100;
-        const resetsAt = new Date(data.seven_day.resets_at).getTime();
-        
+      if (data.seven_day && typeof data.seven_day.utilization === 'number') {
+        const util = Math.max(0, Math.min(100, data.seven_day.utilization));
+        const resetsAt = data.seven_day.resets_at ? new Date(data.seven_day.resets_at).getTime() : undefined;
+
         usageData.weekly = {
-          used: used,
-          limit: limit,
-          percentage: used,
+          used: Number(util.toFixed(1)),
+          limit: 100,
+          percentage: util,
           resetAt: resetsAt,
-          label: '7-Day Window'
+          label: '7-Day Window',
         };
-        
-        this.resets.push({
-          label: '7-Day Reset',
-          resetAt: resetsAt,
-          windowHours: 168
-        });
+
+        if (resetsAt) {
+          this.resets.push({
+            label: '7-Day Reset',
+            resetAt: resetsAt,
+            windowHours: 168,
+          });
+        }
       }
 
       this.lastUsageData = usageData;
@@ -165,20 +227,34 @@ export class ClaudeProvider extends BaseProvider {
   }
 
   getModel(): string | null {
-    // Look for model selector buttons/text
-    const buttons = Array.from(document.querySelectorAll('button, div'));
-    const models = ['Opus', 'Sonnet', 'Haiku'];
-    
-    for (const btn of buttons) {
-      const text = btn.textContent || '';
-      for (const model of models) {
-        if (text.includes(model) && (btn.getAttribute('data-testid') || btn.classList.length > 0)) {
-          return `Claude 3 ${model}`;
-        }
+    // Look for model selector buttons/indicators in Claude UI
+    const modelButtons = Array.from(
+      document.querySelectorAll(
+        'button[data-testid*="model"], button[aria-haspopup="menu"], div[data-testid*="model"]'
+      )
+    );
+
+    for (const btn of modelButtons) {
+      const text = btn.textContent?.trim() || '';
+      if (text.includes('Sonnet') || text.includes('Opus') || text.includes('Haiku') || text.includes('Claude')) {
+        // Clean up common extra button words like "Medium", "Fast"
+        return text.replace(/\s+/g, ' ').substring(0, 30);
       }
     }
-    
-    return null;
+
+    // Fallback search across all buttons near composer
+    const allButtons = Array.from(document.querySelectorAll('button'));
+    for (const btn of allButtons) {
+      const text = btn.textContent?.trim() || '';
+      if (
+        (text.startsWith('Sonnet') || text.startsWith('Opus') || text.startsWith('Haiku')) &&
+        text.length < 35
+      ) {
+        return text;
+      }
+    }
+
+    return 'Claude 3.5 / 3.7';
   }
 
   getResetInformation(): ResetInformation[] {
@@ -188,24 +264,30 @@ export class ClaudeProvider extends BaseProvider {
   findComposer(): ComposerInfo | null {
     const selectors = [
       'div.ProseMirror[contenteditable="true"]',
-      'form div[contenteditable="true"]',
+      'div[contenteditable="true"]',
       'fieldset div[contenteditable]',
-      'div[contenteditable="true"]'
+      'form div[contenteditable="true"]',
+      'textarea',
     ];
 
     const element = this.queryWithFallbacks(selectors);
     if (!element) return null;
 
-    // Find container (parent form or outer fieldset/div)
-    let container = element.closest('form') || element.closest('fieldset') || element.parentElement;
-    
+    // Find the outer chat input container (fieldset, form, or parent wrapper)
+    const container =
+      element.closest('fieldset') ||
+      element.closest('form') ||
+      element.closest('[class*="border-"]') ||
+      element.parentElement?.parentElement ||
+      element.parentElement;
+
     if (container) {
       return {
         element,
-        container: container as HTMLElement
+        container: container as HTMLElement,
       };
     }
-    
+
     return null;
   }
 }

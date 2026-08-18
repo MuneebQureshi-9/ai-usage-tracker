@@ -1,119 +1,117 @@
 import { BaseProvider } from './base';
+import { createEstimator, type Estimator } from '../usage/estimator';
 import type { UsageData, ResetInformation, ComposerInfo } from '../types';
 
 export class GeminiProvider extends BaseProvider {
   id = 'gemini';
   name = 'Gemini';
 
-  private messageCount = 0;
-  private lastMessageTime = 0;
-  // Assuming a generic reset window or daily limit for Gemini Advanced, say 100 per day for estimation.
-  private dailyWindow = 24 * 60 * 60 * 1000; 
-  private dailyLimit = 150; 
+  private estimator: Estimator;
+
+  constructor() {
+    super();
+    this.estimator = createEstimator('gemini');
+  }
 
   matches(url: string): boolean {
     return url.includes('gemini.google.com');
   }
 
   protected async onInitialize(): Promise<void> {
-    // Intercept click on send button or enter key in composer
-    const composer = this.findComposer();
-    if (composer) {
-      this.addEventListener(composer.element, 'keydown', (e: Event) => {
-        const keyEvent = e as KeyboardEvent;
-        if (keyEvent.key === 'Enter' && !keyEvent.shiftKey) {
-          this.incrementUsage();
-        }
-      });
-    }
+    await this.estimator.loadFromStorage();
 
-    // Also observe DOM for chat bubbles being added
+    // Observe DOM for chat bubbles being added
     const chatContainer = document.querySelector('chat-app') || document.body;
-    this.createObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (mutation.type === 'childList') {
-          // Look for user query bubbles
-          mutation.addedNodes.forEach((node) => {
-            if (node instanceof HTMLElement && (node.tagName.toLowerCase() === 'user-query' || node.querySelector('user-query'))) {
-              this.incrementUsage();
+    this.createObserver(
+      (mutations) => {
+        for (const mutation of mutations) {
+          if (mutation.type === 'childList') {
+            for (const node of Array.from(mutation.addedNodes)) {
+              if (
+                node instanceof HTMLElement &&
+                (node.tagName.toLowerCase() === 'user-query' || node.querySelector('user-query'))
+              ) {
+                this.recordMessage();
+              }
             }
-          });
+          }
         }
-      }
-    }, chatContainer, { childList: true, subtree: true });
+      },
+      chatContainer,
+      { childList: true, subtree: true }
+    );
+  }
+
+  public recordMessage(content?: string): void {
+    this.estimator.recordMessage();
+    const usage = this.getEstimatedUsage();
+    this.notifyUsageChange(usage);
+  }
+
+  private getEstimatedUsage(): UsageData {
+    const data = this.estimator.getEstimatedUsage();
+    data.provider = this.id;
+    data.model = this.getModel() || 'Gemini';
+    return data;
   }
 
   public async getUsage(): Promise<UsageData | null> {
-    return {
-      provider: this.name,
-      model: this.getModel() || 'Unknown',
-      estimated: true,
-      lastUpdated: Date.now(),
-      daily: {
-        used: this.messageCount,
-        limit: this.dailyLimit,
-        percentage: Math.min(100, Math.round((this.messageCount / this.dailyLimit) * 100)),
-        label: 'Daily (Estimated)',
-      },
-    };
+    return this.getEstimatedUsage();
   }
 
   public getModel(): string | null {
-    // Gemini often shows model in URL or in a specific selector
     if (window.location.pathname.includes('advanced')) {
       return 'Gemini Advanced';
     }
-    
-    // Look for a model selector text
+
     const selectors = [
       '.model-name-text',
-      '[data-test-id="model-selector-button"]'
+      '[data-test-id="model-selector-button"]',
+      'button[aria-haspopup="menu"]',
     ];
     const el = this.queryWithFallbacks(selectors);
-    return el ? el.textContent?.trim() || 'Gemini' : 'Gemini';
+    return el ? el.textContent?.trim() || 'Gemini 2.5 Pro' : 'Gemini 2.5 Pro';
   }
 
   public override getResetInformation(): ResetInformation[] {
-    if (!this.lastMessageTime) return [];
-    
-    return [
-      {
+    const data = this.estimator.getEstimatedUsage();
+    const resets: ResetInformation[] = [];
+
+    if (data.daily?.resetAt) {
+      resets.push({
         label: 'Daily Reset',
-        resetAt: this.lastMessageTime + this.dailyWindow,
+        resetAt: data.daily.resetAt,
         windowHours: 24,
-      }
-    ];
+      });
+    }
+
+    return resets;
   }
 
   public findComposer(): ComposerInfo | null {
     const selectors = [
+      'rich-textarea div[contenteditable="true"]',
       'rich-textarea',
       'div[contenteditable="true"]',
-      'textarea'
+      '.ql-editor',
+      'textarea',
     ];
-    
-    const el = this.queryWithFallbacks(selectors);
-    if (!el) return null;
 
-    const container = el.closest('.textarea-wrapper') || el.parentElement;
+    const element = this.queryWithFallbacks(selectors);
+    if (!element) return null;
+
+    const container =
+      element.closest('.input-area-container') ||
+      element.closest('.chat-input-container') ||
+      element.closest('.textarea-wrapper') ||
+      element.parentElement?.parentElement ||
+      element.parentElement;
+
     if (!container) return null;
 
     return {
-      element: el,
-      container: container as HTMLElement
+      element,
+      container: container as HTMLElement,
     };
-  }
-
-  private incrementUsage() {
-    const now = Date.now();
-    if (this.lastMessageTime && (now - this.lastMessageTime > this.dailyWindow)) {
-      this.messageCount = 0;
-    }
-    this.messageCount++;
-    this.lastMessageTime = now;
-    
-    this.getUsage().then(usage => {
-      if (usage) this.notifyUsageChange(usage);
-    });
   }
 }

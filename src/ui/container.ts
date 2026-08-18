@@ -37,9 +37,10 @@ export class UsageContainer {
    */
   inject(afterElement: HTMLElement): boolean {
     try {
-      // Prevent duplicate injection
-      if (document.querySelector(`[${GUARD_ATTR}]`)) {
-        return false;
+      // Clean up any stale host element if present
+      const existing = document.querySelector(`[${GUARD_ATTR}]`);
+      if (existing && existing !== this.hostElement) {
+        existing.remove();
       }
 
       // Create host element with Shadow DOM
