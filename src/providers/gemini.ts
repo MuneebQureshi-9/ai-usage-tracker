@@ -88,7 +88,7 @@ export class GeminiProvider extends BaseProvider {
   }
 
   public findComposer(): ComposerInfo | null {
-    // Target the bottom input area in Gemini
+    // Target only the bottom chat input area in Gemini
     const selectors = [
       'input-area rich-textarea div[contenteditable="true"]',
       'input-area div[contenteditable="true"]',
@@ -105,8 +105,8 @@ export class GeminiProvider extends BaseProvider {
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(sel));
       for (const candidate of candidates) {
         const rect = candidate.getBoundingClientRect();
-        // Crucial: Must be positioned in the bottom half of the window, not in the top navigation!
-        if (rect.top > 120) {
+        // Crucial: Must be positioned in the bottom half of the screen!
+        if (rect.top > window.innerHeight * 0.4 || rect.bottom > window.innerHeight - 300) {
           element = candidate;
           break;
         }
