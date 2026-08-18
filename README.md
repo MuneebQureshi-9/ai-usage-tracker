@@ -1,220 +1,204 @@
 <p align="center">
-  <img src="icons/logo512.png" width="180" alt="AI Usage Tracker Logo" style="border-radius: 20px;">
+  <img src="icons/logo512.png" width="180" alt="AI Usage Tracker Logo">
 </p>
 
 <h1 align="center">AI Usage Tracker</h1>
 
-<p align="center">
-  <b>Track. Monitor. Stay Ahead.</b><br>
-  A production-quality Chromium browser extension that displays AI usage and limit counters directly inside supported AI websites.
-</p>
+<h3 align="center">Track. Monitor. Stay Ahead.</h3>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Manifest-V3-blue" alt="Manifest V3">
-  <img src="https://img.shields.io/badge/TypeScript-5.7-blue" alt="TypeScript">
-  <img src="https://img.shields.io/badge/License-MIT-green" alt="License">
+  An open-source Chromium browser extension for tracking AI usage, limits, quotas, and reset timers directly inside supported AI websites.
 </p>
+
+
+![Manifest V3](https://img.shields.io/badge/Manifest-V3-blue)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)
+![License](https://img.shields.io/badge/License-MIT-green)
+
+
+**Claude · ChatGPT · Gemini · Grok · Perplexity**
+
+---
+
+## AI Usage, Limits & Reset Timers
+
+**AI Usage Tracker** helps you monitor AI usage without leaving your chat.
+
+It displays usage bars directly below the AI chat composer, allowing you to track:
+
+- AI usage and remaining limits
+- Session, daily, and weekly quotas
+- Usage reset timers
+- Context window usage
+- Current AI model
+- Provider-reported usage where available
+- Clearly labeled estimated usage where exact data is unavailable
+
+> **Know how much AI usage you have left before you hit the limit.**
+
+---
+
+## Preview
+
+# Limit & Quota Bar
+
+<img width="1070" height="473" alt="image" src="https://github.com/user-attachments/assets/69b62ff0-0fbe-471e-9b86-303a92f2f0ac" />
+
+# Dashboard
+
+<img width="1901" height="862" alt="image" src="https://github.com/user-attachments/assets/13063edf-46bc-4421-a0ab-b757e6d8c1f2" />
+
+---
 
 ## Features
 
-- **Inline Usage Display** — Usage bars appear directly below the chat composer, feeling native to each AI website
-- **Multi-Provider Support** — Claude, ChatGPT, Gemini, Grok, Perplexity
-- **Real Usage Data** — Extracts actual usage metrics from providers that expose them (Claude)
-- **Honest Estimation** — Clearly labels estimated values for providers without official APIs
-- **Live Countdown Timers** — Shows time until usage resets
-- **Visual States** — Normal → Warning → Critical → Exhausted color progression
-- **Dark/Light Mode** — Adapts to the host website's theme and system preferences
-- **Privacy First** — No API keys, no external servers, no conversation logging
+- **Inline AI Usage Display** — Usage bars appear directly below the chat composer.
+- **AI Limit Tracker** — Monitor session, daily, weekly, and provider-specific limits.
+- **AI Quota Tracker** — Track remaining usage where provider data is available.
+- **Reset Timers** — See when your AI usage limit resets.
+- **Multi-Provider Support** — Claude, ChatGPT, Gemini, Grok, and Perplexity.
+- **Context Usage** — Monitor context-window usage when available.
+- **Live Countdown** — Track time remaining until your next reset.
+- **Dark & Light Mode** — Adapts to supported AI websites.
+- **Privacy First** — No API keys, external servers, or conversation logging.
 
-## What It Looks Like
+### Example
 
-```
-[AI chat input area]
 
-5-Hour Window: 22.8% · resets in 4h 43m
+Session: 22.8% · resets in 4h 43m
 ███████░░░░░░░░░░░░
 
-7-Day Window: 78.5% · resets in 1d 21h
+Weekly: 78.5% · resets in 1d 21h
 ███████████████░░░░
-```
 
-## Provider Support
+---
 
-| Provider | Real Usage Data | Technique |
-|----------|:---------------:|-----------|
-| **Claude** | ✅ Yes | Intercepts SSE streams & `/api/usage` endpoint |
-| **ChatGPT** | ⚠️ Partial | Detects rate limits; local message counting |
-| **Gemini** | ❌ Estimated | Local message counting only |
-| **Grok** | ❌ Estimated | Local message counting only |
-| **Perplexity** | ❌ Estimated | Local message counting only |
+## Supported AI Platforms
 
-> **Accuracy principle**: The extension never fabricates data. When real provider usage is unavailable, values are explicitly labeled as "Estimated".
+| Provider       | Usage Data |   Limits   | Reset Timer |
+| -------------- | :--------: | :--------: | :---------: |
+| **Claude**     |      ✅     |      ✅     |      ✅      |
+| **ChatGPT**    | ⚠️ Partial | ⚠️ Partial |  ⚠️ Partial |
+| **Gemini**     | ⚠️ Partial | ⚠️ Partial |  ⚠️ Partial |
+| **Grok**       | ⚠️ Partial | ⚠️ Partial |  ⚠️ Partial |
+| **Perplexity** | ⚠️ Partial | ⚠️ Partial |  ⚠️ Partial |
+
+> Provider capabilities depend on the usage information available to the browser session.
+
+---
+
+## Claude Usage Tracker
+
+Track available **Claude usage, limits, quotas, and reset timers** directly inside the Claude interface.
+
+The extension monitors supported provider usage information and displays it in a compact inline usage counter.
+
+---
+
+## ChatGPT Usage Tracker
+
+Monitor available **ChatGPT usage, usage limits, and reset information** without constantly checking separate pages.
+
+When exact provider usage information is unavailable, the extension can use clearly labeled local estimates.
+
+---
+
+## Gemini Usage Tracker
+
+Track available **Google Gemini usage and limits** directly from the browser.
+
+Estimated values are clearly identified when complete provider usage data is unavailable.
+
+---
+
+## Grok & Perplexity Usage Tracking
+
+The provider architecture also supports **Grok and Perplexity usage tracking** and is designed to make adding future AI platforms easier.
+
+---
+
+## How It Works
+
+AI Website
+    ↓
+Content Script
+    ↓
+Provider Adapter
+    ↓
+Usage Engine
+    ↓
+Usage Counter & Reset Timer
+
+
+The extension detects the supported AI platform, collects available usage information, calculates usage metrics, and displays them directly inside the chat interface.
+
+---
 
 ## Installation
 
-### From Source (Development)
+### From Source
 
 ```bash
-# Clone the repository
 git clone <repo-url>
-cd ai-usage-counter
-
-# Install dependencies
+cd ai-usage-tracker
 npm install
-
-# Development build (with HMR)
-npm run dev
-
-# Production build
 npm run build
 ```
 
 ### Load in Chrome
 
 1. Open `chrome://extensions`
-2. Enable **Developer mode** (top-right toggle)
+2. Enable **Developer mode**
 3. Click **Load unpacked**
-4. Select the `dist/` directory
+4. Select the `dist/` folder
+5. Open a supported AI website
 
-## Project Structure
+---
 
-```
-ai-usage-counter/
-├── manifest.json              # Chrome MV3 manifest
-├── package.json               # Dependencies & scripts
-├── tsconfig.json              # TypeScript config
-├── vite.config.ts             # Vite + CRXJS build config
-├── vitest.config.ts           # Test config
-│
-├── src/
-│   ├── types.ts               # Core interfaces & types
-│   │
-│   ├── providers/             # Provider adapter architecture
-│   │   ├── base.ts            # Abstract base with shared utilities
-│   │   ├── registry.ts        # Auto-detection from URL
-│   │   ├── claude.ts          # Real usage via API + SSE
-│   │   ├── chatgpt.ts         # Estimation-based
-│   │   ├── gemini.ts          # Estimation-based
-│   │   ├── grok.ts            # Estimation-based
-│   │   └── perplexity.ts      # Estimation-based
-│   │
-│   ├── content/               # Content script (injected into AI sites)
-│   │   ├── content.ts         # Entry point & lifecycle
-│   │   ├── bridge.js          # Page-context fetch interception
-│   │   └── observer.ts        # DOM observation utilities
-│   │
-│   ├── usage/                 # Usage calculation engine
-│   │   ├── calculator.ts      # Percentage, clamping, formatting
-│   │   ├── countdown.ts       # Reset countdown engine
-│   │   ├── refresh-manager.ts # Central refresh coordinator
-│   │   └── estimator.ts       # Local usage estimation
-│   │
-│   ├── ui/                    # Shadow DOM UI components
-│   │   ├── container.ts       # Main container + lifecycle
-│   │   ├── usage-bar.ts       # Single metric bar
-│   │   ├── reset-timer.ts     # Countdown display
-│   │   ├── provider-badge.ts  # Provider/model indicator
-│   │   └── styles.ts          # CSS-in-JS for Shadow DOM
-│   │
-│   ├── popup/                 # Browser toolbar popup
-│   │   ├── popup.html
-│   │   ├── popup.ts
-│   │   └── popup.css
-│   │
-│   ├── options/               # Settings page
-│   │   ├── options.html
-│   │   ├── options.ts
-│   │   └── options.css
-│   │
-│   ├── dashboard/             # Full usage dashboard
-│   │   ├── dashboard.html
-│   │   ├── dashboard.ts
-│   │   └── dashboard.css
-│   │
-│   ├── storage/               # chrome.storage wrapper
-│   │   └── storage.ts
-│   │
-│   └── background/            # Service worker
-│       └── service-worker.ts
-│
-└── tests/                     # Unit tests (vitest)
-    ├── calculator.test.ts
-    ├── countdown.test.ts
-    ├── estimator.test.ts
-    └── provider-registry.test.ts
-```
+## Privacy
 
-## Architecture
+AI Usage Tracker is designed as a local-first browser extension.
 
-```
-AI Website (claude.ai, chatgpt.com, etc.)
-     │
-     ▼
-Content Script (content.ts)
-     │
-     ├──▶ Provider Registry ──▶ Provider Adapter
-     │                              │
-     │                              ├── Bridge Script (page context)
-     │                              │   └── fetch interception
-     │                              │   └── SSE stream parsing
-     │                              │   └── postMessage → content script
-     │                              │
-     │                              └── Usage Data
-     │
-     ├──▶ Refresh Manager ──▶ Usage Calculator
-     │                              │
-     │                              └──▶ UI Container (Shadow DOM)
-     │                                       ├── Usage Bars
-     │                                       ├── Reset Timers
-     │                                       └── Provider Badge
-     │
-     └──▶ chrome.storage.local (cache)
-              │
-              ├── Popup (reads cached data)
-              ├── Dashboard (reads cached data)
-              └── Options (reads/writes settings)
-```
+* No API key required
+* No conversation logging
+* No prompt or response storage
+* No external analytics server
+* No third-party data transmission
+* Uses browser storage for settings and cached usage information
 
-### Key Design Decisions
+The extension only accesses the information required to provide usage tracking features.
 
-1. **Shadow DOM** — All injected UI lives inside a Shadow DOM to prevent CSS conflicts with host sites
-2. **Provider Adapter Pattern** — Each AI provider implements `AIProviderAdapter`, making it trivial to add new providers
-3. **Bridge Script** — For providers like Claude that require page-context access, a bridge script is injected to intercept `window.fetch` and communicate back via `postMessage`
-4. **Single Data Source** — The popup, dashboard, and injected UI all read from `chrome.storage.local` — no duplicate data engines
+---
 
-## Adding a New Provider
+## Adding a New AI Provider
 
-1. Create `src/providers/your-provider.ts`:
+The project uses a provider adapter architecture.
+
+To add a new AI platform:
+
+1. Create a provider adapter.
+2. Register it in the provider registry.
+3. Add the required host permissions.
+4. Add the content-script match pattern.
+5. Implement usage detection.
+6. Clearly label estimated data when exact provider data is unavailable.
+
+Example:
 
 ```typescript
-import { BaseProvider } from './base';
-import type { UsageData, ComposerInfo } from '../types';
+import { BaseProvider } from "./base";
+import type { UsageData, ComposerInfo } from "../types";
 
 export class YourProvider extends BaseProvider {
-  id = 'your-provider';
-  name = 'Your Provider';
+  id = "your-provider";
+  name = "Your Provider";
 
   matches(url: string): boolean {
-    return new URL(url).hostname.includes('your-provider.com');
-  }
-
-  protected async onInitialize(): Promise<void> {
-    // Set up observers, bridge scripts, etc.
+    return new URL(url).hostname.includes("your-provider.com");
   }
 
   async getUsage(): Promise<UsageData | null> {
-    // Return real or estimated usage data
-    return {
-      provider: this.id,
-      estimated: true,
-      lastUpdated: Date.now(),
-      session: {
-        used: 5,
-        limit: 80,
-        percentage: 6.25,
-        label: 'Session (estimated)',
-      },
-    };
+    return null;
   }
 
   getModel(): string | null {
@@ -222,67 +206,88 @@ export class YourProvider extends BaseProvider {
   }
 
   findComposer(): ComposerInfo | null {
-    const el = this.queryWithFallbacks(['textarea', 'div[contenteditable]']);
-    if (!el) return null;
-    return { element: el, container: el.parentElement! };
+    const element = this.queryWithFallbacks([
+      "textarea",
+      "div[contenteditable='true']"
+    ]);
+
+    if (!element) return null;
+
+    return {
+      element,
+      container: element.parentElement!
+    };
   }
 }
 ```
 
-2. Import and add to `src/providers/registry.ts`
-3. Add host permission to `manifest.json`
-4. Add content script match pattern
+---
 
-## Scripts
+## FAQ
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start development build with HMR |
-| `npm run build` | Production build to `dist/` |
-| `npm run test` | Run unit tests |
-| `npm run test:watch` | Run tests in watch mode |
-| `npm run lint` | TypeScript type checking |
-| `npm run package` | Build + zip for distribution |
+### What is an AI Usage Tracker?
 
-## Privacy
+An AI usage tracker helps monitor how much of an AI service's available usage, quota, or usage limit has been consumed.
 
-This extension:
+### What is an AI Limit Tracker?
 
-- ✅ Runs entirely in the browser — no external servers
-- ✅ Uses only `chrome.storage.local` and `chrome.storage.sync`
-- ✅ Does **not** require API keys or credentials
-- ✅ Does **not** store conversations, prompts, or responses
-- ✅ Does **not** transmit any data to third parties
-- ✅ Only accesses provider endpoints using the browser's existing session
-- ✅ Minimal permissions: `storage` + explicit host permissions
+An AI limit tracker shows how close you are to your available usage limit and, when available, when that limit will reset.
 
-## Settings
+### Can I track Claude usage?
 
-Access settings via the extension popup → Settings, or `chrome://extensions` → AI Usage Counter → Options.
+Yes. AI Usage Tracker includes dedicated support for available Claude usage and reset information.
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| Enabled | ✅ | Master toggle |
-| Show Session Usage | ✅ | Display session/5-hour metrics |
-| Show Weekly Usage | ✅ | Display weekly/7-day metrics |
-| Show Daily Usage | ✅ | Display daily metrics |
-| Show Context Usage | ✅ | Display context window usage |
-| Show Reset Timers | ✅ | Display countdown to reset |
-| Show Model | ✅ | Display current model name |
-| Show Estimated Values | ✅ | Display estimated metrics |
-| Compact Mode | ❌ | Reduce UI height |
-| Debug Mode | ❌ | Enable console logging |
+### Can I track ChatGPT and Gemini usage?
 
-## Anti-Breakage Guarantee
+Yes. ChatGPT and Gemini are supported with provider-specific usage detection and estimates where necessary.
 
-The extension is designed to **never** interfere with the host AI website:
+### Does AI Usage Tracker require an API key?
 
-- All errors are caught and logged silently
-- If initialization fails, the AI website continues working normally
-- If the UI gets removed by a React re-render, it re-attaches automatically
-- No event handlers are registered that could prevent user interaction
-- The extension uses an initialization guard to prevent duplicate execution
+No. The extension is designed to work with your existing browser session.
+
+### Does it store my AI conversations?
+
+No. The extension is designed not to store conversations, prompts, or AI responses.
+
+### Does it support every AI provider?
+
+Not yet. The provider adapter architecture makes it easier to add support for additional AI platforms.
+
+---
+
+## Roadmap
+
+* [ ] Improve provider-specific usage detection
+* [ ] Improve Claude usage tracking
+* [ ] Improve ChatGPT usage tracking
+* [ ] Improve Gemini usage tracking
+* [ ] Add more AI providers
+* [ ] Add context-window tracking
+* [ ] Add usage alerts
+* [ ] Add usage history
+* [ ] Add Firefox support
+
+---
+
+## Contributing
+
+Contributions are welcome.
+
+When adding a provider:
+
+* Keep the implementation privacy-focused.
+* Use minimal permissions.
+* Avoid collecting unnecessary user data.
+* Clearly distinguish between provider-reported usage and estimated values.
+
+---
 
 ## License
 
-MIT
+MIT License — see [LICENSE](LICENSE).
+
+---
+
+## AI Usage Tracker
+
+Track AI usage, limits, quotas, and reset timers without leaving your AI chat.
