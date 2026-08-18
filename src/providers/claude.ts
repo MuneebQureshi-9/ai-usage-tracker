@@ -327,25 +327,50 @@ export class ClaudeProvider extends BaseProvider {
   findComposer(): ComposerInfo | null {
     const selectors = [
       'div.ProseMirror[contenteditable="true"]',
+      'fieldset div[contenteditable="true"]',
+      'div[contenteditable="true"][data-placeholder]',
       'div[contenteditable="true"]',
-      'fieldset div[contenteditable]',
-      'form div[contenteditable="true"]',
       'textarea',
     ];
 
     const element = this.queryWithFallbacks(selectors);
     if (!element) return null;
 
-    // Prioritize Claude's exact ChatComposer container shown in DevTools
-    const container =
+    // Locate Claude's ChatComposer container
+    const chatComposer =
       element.closest('[data-cds="ChatComposer"]') ||
       element.closest('[data-testid="chat-input"]') ||
-      element.closest('[class*="ChatComposer"]') ||
-      element.closest('div.relative.flex.w-full') ||
-      element.closest('fieldset') ||
-      element.closest('form') ||
-      element.parentElement?.parentElement ||
-      element.parentElement;
+      element.closest('fieldset');
+
+    let container: HTMLElement | null = null;
+
+    if (chatComposer) {
+      // Look for the specific inner rounded card containing the ProseMirror editor and action buttons
+      // (This excludes the disclaimer below the rounded card)
+      for (const child of Array.from(chatComposer.children)) {
+        if (child instanceof HTMLElement && child.contains(element)) {
+          // Check if this child is or contains the rounded card
+          const card = child.querySelector<HTMLElement>('div[class*="rounded"], div[class*="border"], div[class*="bg-"]') || child;
+          if (card.contains(element)) {
+            container = card;
+            break;
+          }
+          container = child;
+          break;
+        }
+      }
+    }
+
+    if (!container) {
+      container =
+        element.closest('div[class*="rounded-2xl"]') ||
+        element.closest('div[class*="rounded-xl"]') ||
+        element.closest('div[class*="rounded-3xl"]') ||
+        element.closest('div[class*="rounded"]') ||
+        element.closest('div[class*="border"]') ||
+        element.parentElement?.parentElement ||
+        element.parentElement;
+    }
 
     if (container) {
       return {
