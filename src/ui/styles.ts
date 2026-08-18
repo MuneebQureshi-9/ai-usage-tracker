@@ -4,7 +4,7 @@
 
 /**
  * Returns the CSS stylesheet for the in-composer native usage bar.
- * Matches the reference design exactly.
+ * Matches the reference design in Image 3 exactly.
  */
 export function getStyles(): string {
   return `
@@ -18,11 +18,13 @@ export function getStyles(): string {
       --cc-fill-critical: #ef4444;
       --cc-fill-exhausted: #dc2626;
       --cc-marker: #ffffff;
+      --cc-divider: rgba(255, 255, 255, 0.08);
       --cc-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", system-ui, sans-serif;
 
-      display: block;
-      width: 100%;
-      box-sizing: border-box;
+      display: block !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      clear: both !important;
       font-family: var(--cc-font);
       font-size: 11px;
       line-height: 1.3;
@@ -30,6 +32,7 @@ export function getStyles(): string {
       user-select: none;
       contain: layout style;
       -webkit-font-smoothing: antialiased;
+      margin-top: 2px;
     }
 
     /* ── Light Mode Override ─────────────────────────────────────── */
@@ -41,6 +44,7 @@ export function getStyles(): string {
         --cc-bar-bg: rgba(0, 0, 0, 0.04);
         --cc-fill-normal: #2563eb;
         --cc-marker: #ffffff;
+        --cc-divider: rgba(0, 0, 0, 0.06);
       }
     }
 
@@ -53,18 +57,20 @@ export function getStyles(): string {
       --cc-bar-bg: rgba(0, 0, 0, 0.25);
       --cc-fill-normal: #3b82f6;
       --cc-marker: #ffffff;
+      --cc-divider: rgba(255, 255, 255, 0.08);
     }
 
-    /* ── In-Composer Usage Row ───────────────────────────────────── */
+    /* ── In-Composer Dedicated Usage Row ─────────────────────────── */
     .cc-usageRow {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 4px 10px 4px 10px;
+      padding: 5px 12px 6px 12px;
       width: 100%;
       box-sizing: border-box;
       background: transparent;
+      border-top: 1px solid var(--cc-divider);
       transition: opacity 0.15s ease;
     }
 
