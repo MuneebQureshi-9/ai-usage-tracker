@@ -1,10 +1,19 @@
-# AI Usage Counter
+<p align="center">
+  <img src="icons/logo512.png" width="180" alt="AI Usage Tracker Logo" style="border-radius: 20px;">
+</p>
 
-A production-quality Chromium browser extension that displays AI usage and limit counters directly inside supported AI websites.
+<h1 align="center">AI Usage Tracker</h1>
 
-![Manifest V3](https://img.shields.io/badge/Manifest-V3-blue)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)
-![License](https://img.shields.io/badge/License-MIT-green)
+<p align="center">
+  <b>Track. Monitor. Stay Ahead.</b><br>
+  A production-quality Chromium browser extension that displays AI usage and limit counters directly inside supported AI websites.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Manifest-V3-blue" alt="Manifest V3">
+  <img src="https://img.shields.io/badge/TypeScript-5.7-blue" alt="TypeScript">
+  <img src="https://img.shields.io/badge/License-MIT-green" alt="License">
+</p>
 
 ## Features
 
