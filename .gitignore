@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store
+Thumbs.db
+*.crx
+*.pem
+*.zip
+.env
+.env.local
+coverage/

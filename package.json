@@ -1,0 +1,23 @@
+{
+  "name": "ai-usage-counter",
+  "version": "1.0.0",
+  "description": "Track AI usage and limits directly inside supported AI websites.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit",
+    "package": "npm run build && cd dist && powershell Compress-Archive -Path * -DestinationPath ../ai-usage-counter.zip -Force"
+  },
+  "devDependencies": {
+    "@crxjs/vite-plugin": "^2.0.0-beta.30",
+    "@types/chrome": "^0.0.287",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  },
+  "license": "MIT"
+}
