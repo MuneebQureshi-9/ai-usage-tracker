@@ -20,7 +20,6 @@ export class GeminiProvider extends BaseProvider {
   protected async onInitialize(): Promise<void> {
     await this.estimator.loadFromStorage();
 
-    // Observe DOM for chat bubbles being added
     const chatContainer = document.querySelector('chat-app') || document.body;
     this.createObserver(
       (mutations) => {
@@ -51,7 +50,7 @@ export class GeminiProvider extends BaseProvider {
   private getEstimatedUsage(): UsageData {
     const data = this.estimator.getEstimatedUsage();
     data.provider = this.id;
-    data.model = this.getModel() || 'Gemini';
+    data.model = this.getModel() || 'Gemini 2.5';
     return data;
   }
 
@@ -70,18 +69,18 @@ export class GeminiProvider extends BaseProvider {
       'button[aria-haspopup="menu"]',
     ];
     const el = this.queryWithFallbacks(selectors);
-    return el ? el.textContent?.trim() || 'Gemini 2.5 Pro' : 'Gemini 2.5 Pro';
+    return el ? el.textContent?.trim() || 'Gemini 2.5' : 'Gemini 2.5';
   }
 
   public override getResetInformation(): ResetInformation[] {
     const data = this.estimator.getEstimatedUsage();
     const resets: ResetInformation[] = [];
 
-    if (data.daily?.resetAt) {
+    if (data.session?.resetAt) {
       resets.push({
-        label: 'Daily Reset',
-        resetAt: data.daily.resetAt,
-        windowHours: 24,
+        label: 'Session Reset',
+        resetAt: data.session.resetAt,
+        windowHours: 5,
       });
     }
 
@@ -89,23 +88,41 @@ export class GeminiProvider extends BaseProvider {
   }
 
   public findComposer(): ComposerInfo | null {
+    // Target the bottom input area in Gemini
     const selectors = [
+      'input-area rich-textarea div[contenteditable="true"]',
+      'input-area div[contenteditable="true"]',
+      '.chat-input-container rich-textarea div[contenteditable="true"]',
       'rich-textarea div[contenteditable="true"]',
+      '.ql-editor[contenteditable="true"]',
+      'input-area textarea',
+      'textarea[placeholder*="Ask"]',
       'rich-textarea',
-      'div[contenteditable="true"]',
-      '.ql-editor',
-      'textarea',
     ];
 
-    const element = this.queryWithFallbacks(selectors);
+    let element: HTMLElement | null = null;
+    for (const sel of selectors) {
+      const candidates = Array.from(document.querySelectorAll<HTMLElement>(sel));
+      for (const candidate of candidates) {
+        const rect = candidate.getBoundingClientRect();
+        // Crucial: Must be positioned in the bottom half of the window, not in the top navigation!
+        if (rect.top > 120) {
+          element = candidate;
+          break;
+        }
+      }
+      if (element) break;
+    }
+
     if (!element) return null;
 
     const container =
+      element.closest('input-area') ||
       element.closest('.input-area-container') ||
       element.closest('.chat-input-container') ||
+      element.closest('.input-wrapper') ||
       element.closest('.textarea-wrapper') ||
-      element.parentElement?.parentElement ||
-      element.parentElement;
+      element.parentElement?.parentElement;
 
     if (!container) return null;
 
