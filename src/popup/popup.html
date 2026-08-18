@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Usage Counter</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <!-- Header -->
+    <header class="popup-header">
+      <div class="popup-title">
+        <span class="popup-icon">📊</span>
+        <h1>AI Usage Counter</h1>
+      </div>
+      <div class="popup-version" id="version"></div>
+    </header>
+
+    <!-- Status -->
+    <div class="popup-status" id="status">
+      <span class="status-dot"></span>
+      <span class="status-text">Detecting provider...</span>
+    </div>
+
+    <!-- Provider Info -->
+    <div class="popup-provider hidden" id="provider-section">
+      <div class="provider-name" id="provider-name"></div>
+      <div class="provider-model" id="provider-model"></div>
+    </div>
+
+    <!-- Usage Metrics -->
+    <div class="popup-metrics" id="metrics-section">
+      <!-- Dynamically populated -->
+    </div>
+
+    <!-- Empty State -->
+    <div class="popup-empty" id="empty-state">
+      <p>Visit a supported AI website to see usage data.</p>
+      <div class="supported-list">
+        <span class="supported-item">Claude</span>
+        <span class="supported-item">ChatGPT</span>
+        <span class="supported-item">Gemini</span>
+        <span class="supported-item">Grok</span>
+        <span class="supported-item">Perplexity</span>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="popup-footer">
+      <a href="#" id="dashboard-link" class="footer-link">Dashboard</a>
+      <a href="#" id="settings-link" class="footer-link">Settings</a>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.ts"></script>
+</body>
+</html>
