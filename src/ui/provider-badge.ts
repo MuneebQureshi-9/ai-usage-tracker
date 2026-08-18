@@ -4,7 +4,7 @@
 
 /**
  * Creates a compact provider/model badge.
- * Example: "Claude · Opus"
+ * Example: "● Claude · Sonnet 3.7"
  */
 export function createProviderBadge(
   providerName: string,

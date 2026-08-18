@@ -1,12 +1,12 @@
 // ============================================================================
-// AI Usage Counter — Main UI Container
+// AI Usage Counter — Sleek Main UI Container (Shadow DOM)
 // ============================================================================
 
 import type { UsageData, UsageMetric, UserSettings, VisualState } from '../types';
 import { getStyles } from './styles';
-import { createUsageBar, updateUsageBar } from './usage-bar';
-import { createProviderBadge, updateProviderBadge } from './provider-badge';
-import { calculatePercentage, getVisualState, formatPercentage } from '../usage/calculator';
+import { createUsageBar } from './usage-bar';
+import { createProviderBadge } from './provider-badge';
+import { getVisualState } from '../usage/calculator';
 import { formatCountdown } from '../usage/countdown';
 
 const CONTAINER_ID = 'ai-usage-counter-host';
@@ -14,7 +14,6 @@ const GUARD_ATTR = 'data-ai-usage-counter';
 
 /**
  * The main usage container that creates and manages the Shadow DOM UI.
- * Handles rendering, updates, and DOM lifecycle.
  */
 export class UsageContainer {
   private hostElement: HTMLElement | null = null;
@@ -23,8 +22,6 @@ export class UsageContainer {
   private removalObserver: MutationObserver | null = null;
   private countdownIntervals: ReturnType<typeof setInterval>[] = [];
   private metricsContainer: HTMLElement | null = null;
-  private badgeElement: HTMLElement | null = null;
-  private statusElement: HTMLElement | null = null;
   private currentData: UsageData | null = null;
   private settings: UserSettings;
 
@@ -37,7 +34,7 @@ export class UsageContainer {
    */
   inject(afterElement: HTMLElement): boolean {
     try {
-      // Clean up any stale host element if present
+      // Clean up any stale host element
       const existing = document.querySelector(`[${GUARD_ATTR}]`);
       if (existing && existing !== this.hostElement) {
         existing.remove();
@@ -48,7 +45,7 @@ export class UsageContainer {
       this.hostElement.id = CONTAINER_ID;
       this.hostElement.setAttribute(GUARD_ATTR, 'true');
 
-      // Attach shadow DOM for CSS isolation
+      // Attach shadow DOM for complete CSS isolation
       this.shadowRoot = this.hostElement.attachShadow({ mode: 'open' });
 
       // Inject styles
@@ -64,7 +61,7 @@ export class UsageContainer {
       // Insert after the composer container
       afterElement.insertAdjacentElement('afterend', this.hostElement);
 
-      // Watch for removal (React re-renders can remove our element)
+      // Watch for removal (e.g. React unmounting) to re-attach
       this.watchForRemoval(afterElement);
 
       return true;
@@ -93,8 +90,6 @@ export class UsageContainer {
     this.shadowRoot = null;
     this.rootDiv = null;
     this.metricsContainer = null;
-    this.badgeElement = null;
-    this.statusElement = null;
   }
 
   /**
@@ -121,16 +116,16 @@ export class UsageContainer {
       const header = document.createElement('div');
       header.className = 'ai-counter-header';
 
-      this.badgeElement = createProviderBadge(
+      const badge = createProviderBadge(
         this.getProviderDisplayName(data.provider),
         data.model
       );
-      header.appendChild(this.badgeElement);
+      header.appendChild(badge);
 
       if (data.estimated) {
         const estBadge = document.createElement('span');
-        estBadge.className = 'ai-counter-estimated-label';
-        estBadge.textContent = 'ESTIMATED';
+        estBadge.className = 'ai-counter-est-pill';
+        estBadge.textContent = 'EST.';
         header.appendChild(estBadge);
       }
 
@@ -165,19 +160,18 @@ export class UsageContainer {
   }
 
   /**
-   * Show an error or status message.
+   * Show a minimalist status message.
    */
   showStatus(message: string, isError = false): void {
     if (!this.rootDiv) return;
 
-    // Remove existing status
     const existing = this.rootDiv.querySelector('.ai-counter-status');
     if (existing) existing.remove();
 
-    this.statusElement = document.createElement('div');
-    this.statusElement.className = `ai-counter-status${isError ? ' error' : ''}`;
-    this.statusElement.textContent = message;
-    this.rootDiv.appendChild(this.statusElement);
+    const statusEl = document.createElement('div');
+    statusEl.className = `ai-counter-status${isError ? ' error' : ''}`;
+    statusEl.textContent = message;
+    this.rootDiv.appendChild(statusEl);
   }
 
   /**
@@ -190,7 +184,6 @@ export class UsageContainer {
       this.rootDiv.className = `ai-counter-root${settings.compactMode ? ' compact' : ''}`;
     }
 
-    // Re-render with current data
     if (this.currentData) {
       this.update(this.currentData);
     }
@@ -228,12 +221,21 @@ export class UsageContainer {
       });
     };
 
-    addMetric(data.session, this.settings.showSessionUsage);
-    addMetric(data.daily, this.settings.showDailyUsage);
-    addMetric(data.weekly, this.settings.showWeeklyUsage);
-    addMetric(data.context, this.settings.showContextUsage);
-    addMetric(data.requests, true);
-    addMetric(data.tokens, true);
+    // For Claude (exact provider): show session (5-Hour) and weekly (7-Day)
+    if (data.provider === 'claude') {
+      addMetric(data.session, this.settings.showSessionUsage);
+      addMetric(data.weekly, this.settings.showWeeklyUsage);
+    } else {
+      // For estimation-based providers (ChatGPT, Gemini, Grok, Perplexity):
+      // Only show the primary active session/daily limit to keep the UI sleek and uncluttered
+      if (data.session && this.settings.showSessionUsage) {
+        addMetric(data.session, true);
+      } else if (data.daily && this.settings.showDailyUsage) {
+        addMetric(data.daily, true);
+      } else if (data.weekly && this.settings.showWeeklyUsage) {
+        addMetric(data.weekly, true);
+      }
+    }
 
     return results;
   }
@@ -241,18 +243,17 @@ export class UsageContainer {
   private startCountdown(resetAt: number, barElement: HTMLElement): void {
     const updateFn = () => {
       const now = Date.now();
+      const resetEl = barElement.querySelector<HTMLElement>('[data-reset-timer]');
+      if (!resetEl) return;
+
       if (now >= resetAt) {
-        // Reset time passed — show "resetting..."
-        const resetEl = barElement.querySelector<HTMLElement>('[data-reset-timer]');
-        if (resetEl) resetEl.textContent = '· resetting...';
+        resetEl.textContent = '· resetting';
         return;
       }
       const text = formatCountdown(resetAt);
-      const resetEl = barElement.querySelector<HTMLElement>('[data-reset-timer]');
-      if (resetEl) resetEl.textContent = `· ${text}`;
+      resetEl.textContent = `· ${text.replace('resets in ', '')}`;
     };
 
-    // Determine interval frequency
     const remaining = resetAt - Date.now();
     const intervalMs = remaining < 5 * 60 * 1000 ? 1000 : 60000;
 
@@ -272,16 +273,14 @@ export class UsageContainer {
   }
 
   private watchForRemoval(anchor: HTMLElement): void {
-    // Use MutationObserver to detect if our host element is removed
     this.removalObserver = new MutationObserver(() => {
       if (this.hostElement && !document.contains(this.hostElement)) {
-        // Our element was removed — try to re-inject
         try {
           if (document.contains(anchor)) {
             anchor.insertAdjacentElement('afterend', this.hostElement);
           }
         } catch {
-          // Can't re-inject, will need full re-initialization
+          // Will re-attach on next render
         }
       }
     });

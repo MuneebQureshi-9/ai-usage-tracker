@@ -18,10 +18,9 @@ export class ChatGPTProvider extends BaseProvider {
   }
 
   protected async onInitialize(): Promise<void> {
-    // Load persisted local estimation data
     await this.estimator.loadFromStorage();
 
-    // Set up MutationObserver to detect when a user message appears in DOM
+    // Observe DOM for added user messages
     const observeTarget = document.querySelector('main') || document.body;
     this.createObserver(
       (mutations) => {
@@ -54,7 +53,7 @@ export class ChatGPTProvider extends BaseProvider {
   private getEstimatedUsage(): UsageData {
     const data = this.estimator.getEstimatedUsage();
     data.provider = this.id;
-    data.model = this.getModel() || 'ChatGPT';
+    data.model = this.getModel() || 'GPT-4o';
     return data;
   }
 
@@ -63,7 +62,6 @@ export class ChatGPTProvider extends BaseProvider {
   }
 
   public getModel(): string | null {
-    // Detect model name from ChatGPT UI selectors
     const selectors = [
       'button[data-testid="model-switcher-dropdown"]',
       'button[data-testid="model-selector-dropdown"]',
@@ -80,7 +78,6 @@ export class ChatGPTProvider extends BaseProvider {
       }
     }
 
-    // Check if 'Think' or model pills are visible near composer
     const thinkBtn = document.querySelector('button:has(svg)');
     if (thinkBtn && thinkBtn.textContent?.includes('Think')) {
       return 'GPT-4o (Thinking)';
@@ -110,38 +107,57 @@ export class ChatGPTProvider extends BaseProvider {
       'div#prompt-textarea',
       'textarea#prompt-textarea',
       'div[contenteditable="true"][data-placeholder]',
-      'div[contenteditable="true"]',
+      'div[contenteditable="true"][role="textbox"]',
       'textarea[data-id="root"]',
+      'div[contenteditable="true"]',
       'textarea',
     ];
 
-    const element = this.queryWithFallbacks(selectors);
+    // Priority search inside <main> or the bottom chat area
+    const mainEl = document.querySelector('main') || document.body;
+    let element: HTMLElement | null = null;
+
+    for (const sel of selectors) {
+      const found = mainEl.querySelector<HTMLElement>(sel);
+      if (found) {
+        // Ensure this element is visible and in the lower half of the screen
+        const rect = found.getBoundingClientRect();
+        if (rect.height > 0 && rect.top > 80) {
+          element = found;
+          break;
+        }
+      }
+    }
+
+    if (!element) {
+      element = this.queryWithFallbacks(selectors);
+    }
     if (!element) return null;
 
-    // Find the outermost chat form/composer container
-    // In modern ChatGPT, the prompt box is inside <form class="w-full">
-    // or inside a container wrapper at the bottom of main.
+    // Prefer <form> if wrapped in form
     const form = element.closest('form');
     if (form) {
       return { element, container: form as HTMLElement };
     }
 
-    // Fallback: look for the outermost parent container of the composer
-    let curr: HTMLElement | null = element;
+    // Walk up to find the enclosing prompt bar container
+    let container = element.parentElement;
     let bestContainer: HTMLElement = element.parentElement || element;
 
-    for (let i = 0; i < 5 && curr; i++) {
-      curr = curr.parentElement;
-      if (curr) {
-        if (
-          curr.classList.contains('w-full') ||
-          curr.getAttribute('class')?.includes('composer') ||
-          curr.getAttribute('class')?.includes('input') ||
-          curr.getAttribute('class')?.includes('relative')
-        ) {
-          bestContainer = curr;
-        }
+    while (container && container !== document.body && container !== mainEl) {
+      const className = container.getAttribute('class') || '';
+      if (
+        className.includes('bg-token-main-surface') ||
+        className.includes('bg-[#212121]') ||
+        className.includes('rounded-[26px]') ||
+        className.includes('rounded-3xl') ||
+        className.includes('composer') ||
+        className.includes('w-full')
+      ) {
+        bestContainer = container;
+        break;
       }
+      container = container.parentElement;
     }
 
     return {
