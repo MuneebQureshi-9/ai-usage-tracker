@@ -52,6 +52,20 @@ header {
   margin-bottom: 2rem;
 }
 
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dashboard-logo-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 h1 {
   font-size: 1.8rem;
   font-weight: 600;

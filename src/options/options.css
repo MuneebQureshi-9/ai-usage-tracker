@@ -55,6 +55,20 @@ header {
   border-bottom: 1px solid var(--border-color);
 }
 
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.options-logo-img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 h1 {
   margin: 0 0 0.25rem 0;
   font-size: 1.5rem;

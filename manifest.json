@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "AI Usage Counter",
+  "name": "AI Usage Tracker",
   "version": "1.0.0",
   "description": "Track AI usage and limits directly inside supported AI websites.",
   "icons": {
