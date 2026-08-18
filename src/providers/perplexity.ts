@@ -1,99 +1,86 @@
 import { BaseProvider } from './base';
+import { createEstimator, type Estimator } from '../usage/estimator';
 import type { UsageData, ResetInformation, ComposerInfo } from '../types';
 
 export class PerplexityProvider extends BaseProvider {
   id = 'perplexity';
   name = 'Perplexity';
 
-  private messageCount = 0;
-  private lastMessageTime = 0;
-  private dailyWindow = 24 * 60 * 60 * 1000;
-  private dailyLimit = 300; // Pro limit
+  private estimator: Estimator;
+
+  constructor() {
+    super();
+    this.estimator = createEstimator('perplexity');
+  }
 
   matches(url: string): boolean {
     return url.includes('perplexity.ai');
   }
 
   protected async onInitialize(): Promise<void> {
-    const chatContainer = document.querySelector('main') || document.body;
-    
-    this.createObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (mutation.type === 'childList') {
-          mutation.addedNodes.forEach((node) => {
-            if (node instanceof HTMLElement) {
-              // Heuristic for perplexity queries
-              if (node.querySelector('[data-testid="user-message"]') || node.textContent?.includes('You:')) {
-                this.incrementUsage();
-              }
-            }
-          });
-        }
-      }
-    }, chatContainer, { childList: true, subtree: true });
+    await this.estimator.loadFromStorage();
+  }
+
+  public recordMessage(content?: string): void {
+    this.estimator.recordMessage();
+    const usage = this.getEstimatedUsage();
+    this.notifyUsageChange(usage);
+  }
+
+  private getEstimatedUsage(): UsageData {
+    const data = this.estimator.getEstimatedUsage();
+    data.provider = this.id;
+    data.model = this.getModel() || 'Perplexity Pro';
+    return data;
   }
 
   public async getUsage(): Promise<UsageData | null> {
-    return {
-      provider: this.name,
-      model: this.getModel() || 'Pro Search',
-      estimated: true,
-      lastUpdated: Date.now(),
-      daily: {
-        used: this.messageCount,
-        limit: this.dailyLimit,
-        percentage: Math.min(100, Math.round((this.messageCount / this.dailyLimit) * 100)),
-        label: 'Daily Pro Searches',
-      },
-    };
+    return this.getEstimatedUsage();
   }
 
   public getModel(): string | null {
-    // Model selector in perplexity
-    const el = this.queryWithFallbacks(['[data-testid="model-selector"]']);
-    return el ? el.textContent?.trim() || null : null;
+    const selectors = ['button:has(svg) span', '[data-testid="model-selector"]'];
+    const el = this.queryWithFallbacks(selectors);
+    return el ? el.textContent?.trim() || 'Sonar' : 'Sonar';
   }
 
   public override getResetInformation(): ResetInformation[] {
-    if (!this.lastMessageTime) return [];
-    
-    return [
-      {
+    const data = this.estimator.getEstimatedUsage();
+    const resets: ResetInformation[] = [];
+
+    if (data.daily?.resetAt) {
+      resets.push({
         label: 'Daily Reset',
-        resetAt: this.lastMessageTime + this.dailyWindow,
+        resetAt: data.daily.resetAt,
         windowHours: 24,
-      }
-    ];
+      });
+    }
+
+    return resets;
   }
 
   public findComposer(): ComposerInfo | null {
     const selectors = [
+      'textarea[placeholder*="Ask"]',
+      'textarea[placeholder*="search"]',
       'textarea',
-      'div[contenteditable="true"]'
+      'div[contenteditable="true"]',
     ];
-    
-    const el = this.queryWithFallbacks(selectors);
-    if (!el) return null;
 
-    const container = el.closest('form') || el.parentElement;
+    const element = this.queryWithFallbacks(selectors);
+    if (!element) return null;
+
+    const container =
+      element.closest('form') ||
+      element.closest('[class*="border"]') ||
+      element.parentElement?.parentElement ||
+      element.parentElement;
+
     if (!container) return null;
 
     return {
-      element: el,
-      container: container as HTMLElement
+      element,
+      container: container as HTMLElement,
     };
-  }
-
-  private incrementUsage() {
-    const now = Date.now();
-    if (this.lastMessageTime && (now - this.lastMessageTime > this.dailyWindow)) {
-      this.messageCount = 0;
-    }
-    this.messageCount++;
-    this.lastMessageTime = now;
-    
-    this.getUsage().then(usage => {
-      if (usage) this.notifyUsageChange(usage);
-    });
   }
 }

@@ -170,6 +170,9 @@ export interface AIProviderAdapter {
   /** Register a callback for usage data changes */
   observeUsageChanges(callback: (usage: UsageData) => void): void;
 
+  /** Optional: record a user message for local estimation */
+  recordMessage?(content?: string): void;
+
   /** Clean up all observers, listeners, and injected elements */
   destroy(): void;
 }

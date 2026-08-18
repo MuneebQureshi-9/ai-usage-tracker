@@ -191,6 +191,9 @@ function attachToComposer(composer: HTMLElement, container: HTMLElement): void {
   // Detect message sends for real-time updates
   messageSendCleanup = observeMessageSend(composer, () => {
     log('debug', 'Message send detected');
+    if (activeProvider && typeof activeProvider.recordMessage === 'function') {
+      activeProvider.recordMessage();
+    }
     refreshManager?.onMessage();
   });
 }

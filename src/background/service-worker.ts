@@ -19,7 +19,6 @@ chrome.runtime.onMessage.addListener(
     try {
       switch (message.type) {
         case 'GET_USAGE': {
-          // Retrieve cached usage data from storage
           chrome.storage.local.get('usageCache', (result) => {
             sendResponse({ success: true, data: result.usageCache ?? {} });
           });
@@ -50,7 +49,6 @@ chrome.runtime.onMessage.addListener(
         }
 
         case 'GET_TAB_PROVIDER': {
-          // Return current tab's provider info
           if (sender.tab?.url) {
             sendResponse({ success: true, url: sender.tab.url });
           } else {
@@ -88,36 +86,59 @@ chrome.runtime.onInstalled.addListener((details) => {
   }
 });
 
-// ── Badge Updates (optional) ─────────────────────────────────────
+// ── Badge Updates ────────────────────────────────────────────────
 
 /**
- * Update the extension badge with usage percentage for the active tab.
+ * Update the extension badge with usage percentage for the active tab only.
  */
 async function updateBadgeForTab(tabId: number): Promise<void> {
   try {
-    const result = await chrome.storage.local.get('usageCache');
-    const cache = result.usageCache ?? {};
+    const tab = await chrome.tabs.get(tabId);
+    const url = tab?.url || '';
 
-    // Find the highest usage across all providers
-    let maxPercentage = -1;
-    for (const data of Object.values(cache) as Array<{ session?: { percentage: number } }>) {
-      if (data.session?.percentage !== undefined && data.session.percentage > maxPercentage) {
-        maxPercentage = data.session.percentage;
-      }
+    let matchedProviderId: string | null = null;
+    if (url.includes('claude.ai')) matchedProviderId = 'claude';
+    else if (url.includes('chatgpt.com') || url.includes('chat.openai.com')) matchedProviderId = 'chatgpt';
+    else if (url.includes('gemini.google.com')) matchedProviderId = 'gemini';
+    else if (url.includes('grok.com') || url.includes('x.com/i/grok')) matchedProviderId = 'grok';
+    else if (url.includes('perplexity.ai')) matchedProviderId = 'perplexity';
+
+    if (!matchedProviderId) {
+      await chrome.action.setBadgeText({ text: '', tabId });
+      return;
     }
 
-    if (maxPercentage >= 0) {
-      const text = `${Math.round(maxPercentage)}%`;
-      let color = '#6366f1'; // normal - indigo
+    const result = await chrome.storage.local.get('usageCache');
+    const cache = result.usageCache ?? {};
+    const providerData = cache[matchedProviderId] as {
+      session?: { percentage?: number };
+      daily?: { percentage?: number };
+      weekly?: { percentage?: number };
+    } | undefined;
 
-      if (maxPercentage >= 90) {
-        color = '#ef4444'; // critical - red
-      } else if (maxPercentage >= 70) {
-        color = '#f59e0b'; // warning - amber
+    if (!providerData) {
+      await chrome.action.setBadgeText({ text: '', tabId });
+      return;
+    }
+
+    const metric = providerData.session || providerData.daily || providerData.weekly;
+    if (metric && typeof metric.percentage === 'number' && Number.isFinite(metric.percentage)) {
+      const clampedPct = Math.min(100, Math.max(0, Math.round(metric.percentage)));
+      if (clampedPct > 0) {
+        const text = `${clampedPct}%`;
+        let color = '#6366f1'; // normal - indigo
+
+        if (clampedPct >= 90) {
+          color = '#ef4444'; // critical - red
+        } else if (clampedPct >= 70) {
+          color = '#f59e0b'; // warning - amber
+        }
+
+        await chrome.action.setBadgeText({ text, tabId });
+        await chrome.action.setBadgeBackgroundColor({ color, tabId });
+      } else {
+        await chrome.action.setBadgeText({ text: '', tabId });
       }
-
-      await chrome.action.setBadgeText({ text, tabId });
-      await chrome.action.setBadgeBackgroundColor({ color, tabId });
     } else {
       await chrome.action.setBadgeText({ text: '', tabId });
     }
@@ -134,5 +155,17 @@ chrome.storage.onChanged.addListener((changes, area) => {
         updateBadgeForTab(tabs[0].id);
       }
     });
+  }
+});
+
+// Update badge when active tab changes
+chrome.tabs.onActivated.addListener((activeInfo) => {
+  updateBadgeForTab(activeInfo.tabId);
+});
+
+// Update badge when tab navigates
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === 'complete' || changeInfo.url) {
+    updateBadgeForTab(tabId);
   }
 });

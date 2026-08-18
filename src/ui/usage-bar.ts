@@ -46,13 +46,20 @@ export function createUsageBar(
   const value = document.createElement('span');
   value.className = `ai-counter-metric-value text-${state}`;
   const pct = Math.min(100, Math.max(0, metric.percentage));
-  value.textContent = state === 'exhausted' ? 'Limit reached' : `${pct.toFixed(1)}%`;
+
+  if (state === 'exhausted') {
+    value.textContent = 'Limit reached';
+  } else if (estimated && metric.limit > 1 && metric.used < metric.limit) {
+    value.textContent = `${metric.used}/${metric.limit} (${pct.toFixed(1)}%)`;
+  } else {
+    value.textContent = `${pct.toFixed(1)}%`;
+  }
   leftSide.appendChild(value);
 
   if (estimated) {
     const estLabel = document.createElement('span');
     estLabel.className = 'ai-counter-estimated-label';
-    estLabel.textContent = ' (estimated)';
+    estLabel.textContent = ' (est.)';
     leftSide.appendChild(estLabel);
   }
 
@@ -111,7 +118,13 @@ export function updateUsageBar(
   // Update percentage text
   const valueEl = element.querySelector<HTMLElement>('.ai-counter-metric-value');
   if (valueEl) {
-    valueEl.textContent = state === 'exhausted' ? 'Limit reached' : `${pct.toFixed(1)}%`;
+    if (state === 'exhausted') {
+      valueEl.textContent = 'Limit reached';
+    } else if (options.estimated && metric.limit > 1 && metric.used < metric.limit) {
+      valueEl.textContent = `${metric.used}/${metric.limit} (${pct.toFixed(1)}%)`;
+    } else {
+      valueEl.textContent = `${pct.toFixed(1)}%`;
+    }
     valueEl.className = `ai-counter-metric-value text-${state}`;
   }
 
