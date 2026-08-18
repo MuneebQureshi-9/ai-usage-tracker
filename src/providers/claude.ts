@@ -20,6 +20,7 @@ export class ClaudeProvider extends BaseProvider {
   protected async onInitialize(): Promise<void> {
     this.injectBridge();
     this.setupMessageListener();
+    this.setupDOMBannerObserver();
 
     // Initial fetch of usage data
     await this.fetchUsageAndUpdate();
@@ -53,6 +54,9 @@ export class ClaudeProvider extends BaseProvider {
         case 'generation_start':
           this.fetchUsageAndUpdate();
           break;
+        case 'rate_limit_exceeded':
+          this.handleRateLimitExceeded();
+          break;
         case 'message_limit':
           this.handleMessageLimit(msg.payload);
           break;
@@ -60,6 +64,65 @@ export class ClaudeProvider extends BaseProvider {
     };
 
     this.addEventListener(window, 'message', handleMessage);
+  }
+
+  /**
+   * Observe DOM mutations for the appearance of Claude's "out of messages" limit banner.
+   */
+  private setupDOMBannerObserver(): void {
+    const checkAndNotify = this.debounce(() => {
+      if (this.checkLimitBannerInDOM() && this.lastUsageData?.session) {
+        if (this.lastUsageData.session.percentage < 100) {
+          this.lastUsageData.session.percentage = 100;
+          this.lastUsageData.session.used = 100;
+          this.notifyUsageChange(this.lastUsageData);
+        }
+      }
+    }, 300);
+
+    this.createObserver(
+      () => checkAndNotify(),
+      document.body,
+      { childList: true, subtree: true }
+    );
+  }
+
+  private handleRateLimitExceeded(): void {
+    if (this.lastUsageData?.session) {
+      this.lastUsageData.session.percentage = 100;
+      this.lastUsageData.session.used = 100;
+      this.notifyUsageChange(this.lastUsageData);
+    }
+    this.fetchUsageAndUpdate();
+  }
+
+  /**
+   * Priority 2 check: Check if Claude UI is currently displaying an "out of messages" banner.
+   */
+  private checkLimitBannerInDOM(): boolean {
+    const elements = Array.from(
+      document.querySelectorAll('div, p, span, h1, h2, h3, [role="alert"]')
+    );
+    const keywords = [
+      'out of free messages',
+      'out of messages',
+      'reached your message limit',
+      'reached your limit',
+      'message limit reached',
+      'usage limit reached',
+    ];
+
+    for (const el of elements) {
+      if (el.children.length <= 4) {
+        const text = el.textContent?.toLowerCase() || '';
+        for (const kw of keywords) {
+          if (text.includes(kw)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   private handleMessageLimit(data: unknown): void {
@@ -71,7 +134,6 @@ export class ClaudeProvider extends BaseProvider {
     const parseWindow = (w?: { utilization?: number; resets_at?: string }) => {
       if (!w || typeof w !== 'object') return null;
       if (typeof w.utilization !== 'number' || !Number.isFinite(w.utilization)) return null;
-      // In Claude API, utilization is 0-100 (e.g. 22.8 means 22.8%)
       const utilization = Math.max(0, Math.min(100, w.utilization));
       const resetsAt = typeof w.resets_at === 'string' ? new Date(w.resets_at).getTime() : undefined;
       return { utilization, resetsAt };
@@ -81,6 +143,8 @@ export class ClaudeProvider extends BaseProvider {
     const sevenDay = parseWindow(windows.seven_day as { utilization?: number; resets_at?: string });
 
     if (fiveHour || sevenDay) {
+      const isExhausted = this.checkLimitBannerInDOM();
+
       const usageData: UsageData = {
         provider: this.id,
         model: this.getModel() || undefined,
@@ -91,10 +155,13 @@ export class ClaudeProvider extends BaseProvider {
       this.resets = [];
 
       if (fiveHour) {
+        // If DOM banner shows limit reached OR utilization >= 98%, mark as 100%
+        const effectivePct = (isExhausted || fiveHour.utilization >= 98.0) ? 100 : fiveHour.utilization;
+
         usageData.session = {
-          used: Number(fiveHour.utilization.toFixed(1)),
+          used: Number(effectivePct.toFixed(1)),
           limit: 100,
-          percentage: fiveHour.utilization,
+          percentage: effectivePct,
           resetAt: fiveHour.resetsAt,
           label: '5-Hour Window',
         };
@@ -127,7 +194,6 @@ export class ClaudeProvider extends BaseProvider {
       this.lastUsageData = usageData;
       this.notifyUsageChange(usageData);
     } else {
-      // Fallback to full endpoint fetch
       this.fetchUsageAndUpdate();
     }
   }
@@ -142,7 +208,7 @@ export class ClaudeProvider extends BaseProvider {
     if (usage) {
       this.notifyUsageChange(usage);
     }
-  }, 500);
+  }, 400);
 
   async getUsage(): Promise<UsageData | null> {
     const orgId = this.getOrgId();
@@ -167,6 +233,8 @@ export class ClaudeProvider extends BaseProvider {
       const data = await response.json();
       this.resets = [];
 
+      const isExhausted = this.checkLimitBannerInDOM();
+
       const usageData: UsageData = {
         provider: this.id,
         model: this.getModel() || undefined,
@@ -174,15 +242,16 @@ export class ClaudeProvider extends BaseProvider {
         estimated: false,
       };
 
-      // In Claude API, data.five_hour.utilization is 0-100 (e.g. 22.8 means 22.8%)
       if (data.five_hour && typeof data.five_hour.utilization === 'number') {
-        const util = Math.max(0, Math.min(100, data.five_hour.utilization));
+        const rawUtil = Math.max(0, Math.min(100, data.five_hour.utilization));
+        // If DOM banner shows limit reached OR utilization >= 98%, mark as 100%
+        const effectivePct = (isExhausted || rawUtil >= 98.0) ? 100 : rawUtil;
         const resetsAt = data.five_hour.resets_at ? new Date(data.five_hour.resets_at).getTime() : undefined;
 
         usageData.session = {
-          used: Number(util.toFixed(1)),
+          used: Number(effectivePct.toFixed(1)),
           limit: 100,
-          percentage: util,
+          percentage: effectivePct,
           resetAt: resetsAt,
           label: '5-Hour Window',
         };
@@ -196,7 +265,6 @@ export class ClaudeProvider extends BaseProvider {
         }
       }
 
-      // Parse seven_day window
       if (data.seven_day && typeof data.seven_day.utilization === 'number') {
         const util = Math.max(0, Math.min(100, data.seven_day.utilization));
         const resetsAt = data.seven_day.resets_at ? new Date(data.seven_day.resets_at).getTime() : undefined;
@@ -227,7 +295,6 @@ export class ClaudeProvider extends BaseProvider {
   }
 
   getModel(): string | null {
-    // Look for model selector buttons/indicators in Claude UI
     const modelButtons = Array.from(
       document.querySelectorAll(
         'button[data-testid*="model"], button[aria-haspopup="menu"], div[data-testid*="model"]'
@@ -237,12 +304,10 @@ export class ClaudeProvider extends BaseProvider {
     for (const btn of modelButtons) {
       const text = btn.textContent?.trim() || '';
       if (text.includes('Sonnet') || text.includes('Opus') || text.includes('Haiku') || text.includes('Claude')) {
-        // Clean up common extra button words like "Medium", "Fast"
         return text.replace(/\s+/g, ' ').substring(0, 30);
       }
     }
 
-    // Fallback search across all buttons near composer
     const allButtons = Array.from(document.querySelectorAll('button'));
     for (const btn of allButtons) {
       const text = btn.textContent?.trim() || '';
@@ -273,7 +338,6 @@ export class ClaudeProvider extends BaseProvider {
     const element = this.queryWithFallbacks(selectors);
     if (!element) return null;
 
-    // Find the outer chat input container (fieldset, form, or parent wrapper)
     const container =
       element.closest('fieldset') ||
       element.closest('form') ||

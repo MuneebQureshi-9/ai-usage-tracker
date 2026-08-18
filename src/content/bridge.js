@@ -51,13 +51,16 @@
       const response = await originalFetch.apply(this, args);
       const contentType = response.headers.get('content-type') || '';
 
+      // Check HTTP 429 Too Many Requests
+      if (response.status === 429) {
+        sendMessage('rate_limit_exceeded', { status: 429, url });
+      }
+
       // Intercept SSE for message limits
       if (contentType.includes('text/event-stream')) {
         const clonedResponse = response.clone();
         processSSE(clonedResponse).catch(err => console.error('[AI-Counter Bridge] SSE parsing error:', err));
       } 
-      // Intercept usage or conversations? The requirement says usage endpoint is fetched by the provider script itself, 
-      // but bridge intercepts /chat_conversations/
       else if (url.includes('/chat_conversations/') && url.includes('tree=')) {
         sendMessage('chat_conversations', { url });
       }
@@ -90,6 +93,18 @@
               try {
                 const data = JSON.parse(dataLine.slice(6));
                 sendMessage('message_limit', data);
+              } catch (e) {
+                // Ignore parse errors
+              }
+            }
+          } else if (part.includes('event: error') || part.includes('rate_limit')) {
+            const dataLine = part.split('\n').find(l => l.startsWith('data: '));
+            if (dataLine) {
+              try {
+                const data = JSON.parse(dataLine.slice(6));
+                if (data.error?.type === 'rate_limit_error' || data.type === 'rate_limit_error') {
+                  sendMessage('rate_limit_exceeded', data);
+                }
               } catch (e) {
                 // Ignore parse errors
               }
