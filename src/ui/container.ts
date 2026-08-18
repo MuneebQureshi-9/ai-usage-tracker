@@ -154,7 +154,7 @@ export class UsageContainer {
       }
     } else {
       // ── Other Providers (ChatGPT, Gemini, Grok, Perplexity) ──
-      // Single sleek primary session/daily limit line
+      // Single sleek primary session/daily limit line (Text on left, Bar on right)
       const primaryMetric = data.session || data.daily || data.weekly;
 
       if (!primaryMetric) {
@@ -168,6 +168,7 @@ export class UsageContainer {
       const resetText = primaryMetric.resetAt ? formatCountdown(primaryMetric.resetAt) : '';
       const group = createUsageGroup(primaryMetric, state, {
         isRightAligned: false,
+        isSingle: true,
         resetText,
         estimated: true,
       });
@@ -211,6 +212,7 @@ export class UsageContainer {
       const resetText = now >= resetAt ? 'resetting' : formatCountdown(resetAt);
       updateUsageGroup(groupEl, metric, state, {
         isRightAligned,
+        isSingle: !isRightAligned && this.currentData?.provider !== 'claude',
         resetText,
         estimated: this.currentData?.estimated ?? false,
       });
