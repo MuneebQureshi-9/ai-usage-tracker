@@ -15,6 +15,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    modulePreload: false, // Disables <link rel="modulepreload"> to fix cross-world extension resource mismatch warnings
     sourcemap: process.env.NODE_ENV === 'development',
     rollupOptions: {
       input: {

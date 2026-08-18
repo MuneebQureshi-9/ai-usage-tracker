@@ -222,10 +222,12 @@ export class ClaudeProvider extends BaseProvider {
         headers: {
           Accept: 'application/json',
         },
+        credentials: 'include',
+        cache: 'no-cache',
       });
 
       if (!response.ok) {
-        this.log('warn', `Usage fetch failed with status ${response.status}`);
+        this.log('warn', `Usage fetch response status ${response.status}`);
         return this.lastUsageData;
       }
 
@@ -287,7 +289,7 @@ export class ClaudeProvider extends BaseProvider {
       this.lastUsageData = usageData;
       return usageData;
     } catch (err) {
-      this.log('error', 'Error fetching usage', err);
+      this.log('warn', 'Transient network/auth issue fetching usage endpoint (relying on SSE/bridge updates)', err);
       return this.lastUsageData;
     }
   }
